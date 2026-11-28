@@ -64,7 +64,7 @@ export function LendToolModal({
   const groups = Object.entries(Object.groupBy(units ?? [], (u) => (all ? u.tools?.name ?? 'Other' : '')))
   const requester = start ? people.find((p) => p.id === start.personId) : null
   const personError = tried && !personId ? 'Choose who is borrowing it.' : null
-  const pickError = tried && !picked.length ? 'Tick at least one tool ID.' : null
+  const pickError = tried && !picked.length ? (all ? 'Add at least one tool.' : 'Tick at least one tool ID.') : null
   const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setServerError(null) }
 
   function save() {
@@ -113,31 +113,42 @@ export function LendToolModal({
             />
           )}
         </Field>
-        <Field label={`Which ones (${picked.length} picked)`} htmlFor="lend-units" required error={pickError}
-          hint={start && start.qty > 1 ? `They asked for ${start.qty}.` : all ? 'Tick every tool ID you hand over, from any tool.' : 'Tick the tool IDs you hand over.'}>
-          <div id="lend-units" role="group" className="flex flex-col gap-3">
-            {groups.map(([name, list]) => (
-              <div key={name} className={cx(all && 'rounded-control border border-line bg-surface-soft p-3')}>
-                {all && (
-                  <div className="mb-2 flex items-baseline justify-between gap-2">
-                    <p className="text-small font-semibold text-ink">{name}</p>
-                    <p className="text-caption text-ink-3">{(list ?? []).filter((u) => picked.includes(u.id)).length} of {(list ?? []).length} picked</p>
+        <Field label={all ? `How many (${picked.length} tools)` : `Which ones (${picked.length} picked)`} htmlFor="lend-units" required error={pickError}
+          hint={start && start.qty > 1 ? `They asked for ${start.qty}.` : all ? 'Set how many of each. The tool IDs are picked for you.' : 'Tick the tool IDs you hand over.'}>
+          <div id="lend-units" role="group" className={all ? 'flex flex-col gap-2' : 'flex flex-wrap gap-2'}>
+            {all ? groups.map(([name, list = []]) => {
+              // Bulk: just how many of each; the system hands over the lowest available IDs (TC-DEW-0003, then 0004…)
+              const n = list.filter((u) => picked.includes(u.id)).length
+              const setCount = (want: number) => {
+                const k = Math.max(0, Math.min(list.length, want))
+                const mine = new Set(list.map((u) => u.id))
+                setPicked((p) => [...p.filter((id) => !mine.has(id)), ...list.slice(0, k).map((u) => u.id)])
+                setServerError(null)
+              }
+              const step = 'flex size-8 items-center justify-center rounded-control border border-line bg-surface text-ink hover:bg-surface-soft disabled:opacity-40'
+              return (
+                <div key={name} className={cx('flex items-center justify-between gap-3 rounded-control border px-3 py-2', n ? 'border-action bg-surface-soft' : 'border-line')}>
+                  <div className="min-w-0">
+                    <p className="truncate text-small font-semibold text-ink">{name}</p>
+                    <p className="text-caption text-ink-3">{n ? list.slice(0, n).map((u) => u.tag).join(', ') : `${list.length} in the warehouse`}</p>
                   </div>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  {(list ?? []).map((u) => {
-                    const on = picked.includes(u.id)
-                    return (
-                      <button key={u.id} type="button" aria-pressed={on} onClick={() => toggle(u.id)}
-                        className={cx('rounded-control border px-2.5 py-1 font-mono text-small transition-colors',
-                          on ? 'border-action bg-action text-on-action' : 'border-line bg-surface text-ink hover:bg-surface-soft')}>
-                        {u.tag}
-                      </button>
-                    )
-                  })}
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button type="button" className={step} aria-label={`One less ${name}`} disabled={!n} onClick={() => setCount(n - 1)}>−</button>
+                    <span className="w-6 text-center text-small font-semibold tabular-nums" aria-live="polite">{n}</span>
+                    <button type="button" className={step} aria-label={`One more ${name}`} disabled={n >= list.length} onClick={() => setCount(n + 1)}>+</button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            }) : (units ?? []).map((u) => {
+              const on = picked.includes(u.id)
+              return (
+                <button key={u.id} type="button" aria-pressed={on} onClick={() => toggle(u.id)}
+                  className={cx('rounded-control border px-2.5 py-1 font-mono text-small transition-colors',
+                    on ? 'border-action bg-action text-on-action' : 'border-line bg-surface text-ink hover:bg-surface-soft')}>
+                  {u.tag}
+                </button>
+              )
+            })}
           </div>
         </Field>
         <Field label="How it gets there" htmlFor="lend-delivery">
