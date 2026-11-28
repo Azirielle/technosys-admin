@@ -115,10 +115,15 @@ export function LendToolModal({
         </Field>
         <Field label={`Which ones (${picked.length} picked)`} htmlFor="lend-units" required error={pickError}
           hint={start && start.qty > 1 ? `They asked for ${start.qty}.` : all ? 'Tick every tool ID you hand over, from any tool.' : 'Tick the tool IDs you hand over.'}>
-          <div id="lend-units" role="group" className={cx('flex flex-col gap-3', all && 'max-h-80 overflow-y-auto pr-1')}>
+          <div id="lend-units" role="group" className="flex flex-col gap-3">
             {groups.map(([name, list]) => (
-              <div key={name}>
-                {all && <p className="mb-1 text-caption font-medium text-ink-2">{name}</p>}
+              <div key={name} className={cx(all && 'rounded-control border border-line bg-surface-soft p-3')}>
+                {all && (
+                  <div className="mb-2 flex items-baseline justify-between gap-2">
+                    <p className="text-small font-semibold text-ink">{name}</p>
+                    <p className="text-caption text-ink-3">{(list ?? []).filter((u) => picked.includes(u.id)).length} of {(list ?? []).length} picked</p>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {(list ?? []).map((u) => {
                     const on = picked.includes(u.id)
