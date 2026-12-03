@@ -26,18 +26,22 @@ export async function loadFeed(supabase: SupabaseClient, role: FeedRole): Promis
   const none = Promise.resolve({ data: [] as unknown })
   const t = () => supabase.from('tickets')
 
-  const [profiles, tickets, leaves, tools, faces] = await Promise.all([
+  const [profiles, tickets, leaves, tools, faces, asked] = await Promise.all([
     rows(supabase.from('profiles').select('id, full_name')),
     role !== 'coordinator'
       ? rows(t().select('id, employee_id, title, priority, created_at').in('priority', ['high', 'urgent']).neq('title', 'Support Conversation').in('status', OPEN).gte('created_at', since))
       : rows(none),
     role !== 'coordinator'
-      ? rows(supabase.from('leaves').select('id, technician_id, leave_type, start_date, end_date, created_at').eq('status', 'pending').gte('created_at', since))
+      ? rows(supabase.from('leaves').select('id, technician_id, leave_type, start_date, end_date, created_at, coordinator_asked_at, coordinator_asked_for').eq('status', 'pending').or(`created_at.gte.${since},coordinator_asked_at.gte.${since}`))
       : rows(none),
     role !== 'hr'
       ? rows(t().select('id, employee_id, title, created_at').eq('category', 'Tool request').in('status', OPEN).gte('created_at', since))
       : rows(none),
     rows(supabase.from('reviews').select('id, created_at, status, note, work_day:work_days ( person_id, work_date )').eq('kind', 'face_mismatch').gte('created_at', since)),
+    // Coordinator: leaves they asked HR about that HR has now decided
+    role === 'coordinator'
+      ? rows(supabase.from('leaves').select('id, technician_id, leave_type, status, updated_at, coordinator_asked_for').not('coordinator_asked_at', 'is', null).neq('status', 'pending').gte('updated_at', since))
+      : rows(none),
   ])
 
   const names = new Map<string, string>(profiles.map((p) => [p.id, p.full_name]))
@@ -56,12 +60,22 @@ export async function loadFeed(supabase: SupabaseClient, role: FeedRole): Promis
   }
   for (const l of leaves) {
     items.push({
-      id: 'leave-' + l.id,
+      id: 'leave-' + l.id + (l.coordinator_asked_at ? '-asked' : ''),
       kind: 'leave',
-      title: 'Leave request',
+      title: l.coordinator_asked_at ? `Coordinator is waiting · job on ${day(l.coordinator_asked_for ?? l.start_date)}` : 'Leave request',
       body: `${who(l.technician_id)}: ${l.leave_type} leave, ${day(l.start_date)} to ${day(l.end_date)}`,
-      at: l.created_at,
+      at: l.coordinator_asked_at ?? l.created_at,
       href: role === 'hr' ? `/hr/leaves?do=open&id=${l.id}` : null, // opens that person's leave (usePageCommand)
+    })
+  }
+  for (const l of asked) {
+    items.push({
+      id: 'asked-' + l.id + '-' + l.status,
+      kind: 'leave',
+      title: l.status === 'approved' ? 'HR approved the leave' : 'HR declined the leave',
+      body: `${who(l.technician_id)}: ${l.leave_type} leave. ${l.status === 'approved' ? 'Pick someone else for' : 'They can be scheduled for'} the job on ${day(l.coordinator_asked_for)}.`,
+      at: l.updated_at,
+      href: '/coordinator/jobs',
     })
   }
   for (const k of tools) {

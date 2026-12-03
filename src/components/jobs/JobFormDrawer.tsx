@@ -173,7 +173,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, temps, veh
           <Checkbox checked={form.is_vip} onChange={(e) => set({ is_vip: e.target.checked })} label="VIP (urgent)"
             hint="A client needs it right now, or management calls the technician to the Pacita office for a task (residential; put the Pacita office as the place). May take people already booked at the same time: saving moves them here, and their other job asks you to call that client." />
           <JobCrewFields value={crew} onChange={set} people={people} temps={temps} vehicles={vehicles} needsDriver={form.report_to === 'hq'} />
-          <JobChecksList checks={checks} checking={checking} extra={extra} vip={form.is_vip} />
+          <JobChecksList checks={checks} checking={checking} extra={extra} vip={form.is_vip} days={{ from: form.start_date, to: form.end_date }} />
         </section>}
 
         {step === 4 && <section className="flex flex-col gap-stack">
@@ -197,7 +197,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, temps, veh
             <dt className="text-ink-3">Lead</dt><dd className="text-ink">{name(form.lead_id) ?? '—'}</dd>
             <dt className="text-ink-3">Others</dt><dd className="text-ink">{[...form.crew_ids, ...form.helper_ids].map(name).filter(Boolean).join(', ') || 'None'}{form.driver_id ? ` · Driver: ${name(form.driver_id)}` : ''}{form.temp_worker_ids.length ? ` · ${form.temp_worker_ids.length} ${form.temp_worker_ids.length === 1 ? 'helper' : 'helpers'}` : ''}</dd>
           </dl>
-          <JobChecksList checks={checks} checking={checking} extra={extra} vip={form.is_vip} />
+          <JobChecksList checks={checks} checking={checking} extra={extra} vip={form.is_vip} days={{ from: form.start_date, to: form.end_date }} />
         <Field label="Notes for the crew (optional)" htmlFor="job-notes"><Textarea id="job-notes" rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Bring the ladder. Gate pass at the guard house." /></Field>
         {job && (
           <Field label="Why is it changing?" htmlFor="job-reason" required hint="The crew sees this in their push and in the app.">

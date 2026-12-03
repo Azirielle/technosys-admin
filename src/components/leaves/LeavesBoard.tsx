@@ -113,7 +113,9 @@ export function LeavesBoard() {
     }),
     [leaves],
   )
-  const shown = useMemo(() => (filter === 'all' ? leaves : leaves.filter((l) => l.status === filter)), [leaves, filter])
+  // Leaves the Coordinator is waiting on (a job depends on them) come first while they're still waiting
+  const waiting = (l: LeaveRecord) => (l.status === 'pending' && l.coordinator_asked_at ? 1 : 0)
+  const shown = useMemo(() => (filter === 'all' ? leaves : leaves.filter((l) => l.status === filter)).slice().sort((a, b) => waiting(b) - waiting(a)), [leaves, filter])
   const pageRows = shown.slice((page - 1) * perPage, page * perPage)
 
   // How many other people are already off (approved or pending) on overlapping days.
@@ -181,6 +183,7 @@ export function LeavesBoard() {
                       <span className="flex items-center gap-2.5 font-medium whitespace-nowrap">
                         <Avatar name={applicantName(leave)} size="xs" />
                         {applicantName(leave)}
+                        {waiting(leave) ? <Badge tone="danger">Coordinator is waiting · job on {formatLeaveDuration(leave.coordinator_asked_for!, leave.coordinator_asked_for!).dateRangeStr}</Badge> : null}
                       </span>
                     </TableCell>
                     <TableCell className="text-ink-2">

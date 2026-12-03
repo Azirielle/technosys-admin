@@ -12,6 +12,9 @@ export type LeaveRecord = {
   rejection_reason?: string | null
   /** Days of this vacation leave HR took from sick credits (28 Nov) */
   sick_days?: number
+  /** The Coordinator asked HR to decide first: a job is waiting (3 Dec) */
+  coordinator_asked_at?: string | null
+  coordinator_asked_for?: string | null
   profiles?: {
     full_name?: string
     role?: string
