@@ -12,15 +12,18 @@ import { loadJobEvents, type JobEvent } from './jobsData'
 import { PriorityBadge } from './PriorityBadge'
 import { WorkTypeBadge } from './WorkTypeBadge'
 import { ROLE_LABEL, STATUS, clock, dateRange, scopeLabel, type Job, type Vehicle } from './jobTypes'
+import { Moon, Star } from 'lucide-react'
+import { shiftNote } from './shifts'
+import { dayOffWork, type Holidays } from './dayOff'
 
 const EVENT_LABEL: Record<string, string> = {
   created: 'Job created', moved: 'Moved', cancelled: 'Cancelled', crew_changed: 'Crew changed',
   arrived: 'Arrived at the site', done: 'Marked done', acting_lead: 'Acting lead named', finished: 'Job finished',
 }
 
-type Props = { job: Job | null; vehicles: Vehicle[]; readOnly?: boolean; onClose: () => void; onEdit: (job: Job) => void; onChanged: () => void }
+type Props = { job: Job | null; vehicles: Vehicle[]; holidays: Holidays; readOnly?: boolean; onClose: () => void; onEdit: (job: Job) => void; onChanged: () => void }
 
-export function JobDetailDrawer({ job, vehicles, readOnly = false, onClose, onEdit, onChanged }: Props) {
+export function JobDetailDrawer({ job, vehicles, holidays, readOnly = false, onClose, onEdit, onChanged }: Props) {
   const supabase = useMemo(() => createClient(), [])
   const toast = useToast()
   const [events, setEvents] = useState<JobEvent[] | null>(null)
@@ -66,6 +69,8 @@ export function JobDetailDrawer({ job, vehicles, readOnly = false, onClose, onEd
         <section className="flex flex-col gap-2 text-small">
           <p className="flex items-start gap-2 text-ink-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />{job.address} · circle {job.site_radius_m} m</p>
           <p className="text-ink">{dateRange(job.start_date, job.end_date)}, {clock(job.start_time)}–{clock(job.end_time)}</p>
+          {shiftNote(job.start_time, job.end_time, job.start_date) && <p className="flex items-center gap-1.5 text-small font-medium text-info"><Moon className="size-4" aria-hidden />{shiftNote(job.start_time, job.end_time, job.start_date)}</p>}
+          {dayOffWork(job, holidays) && <p className="flex items-center gap-1.5 text-small font-medium text-info"><Star className="size-4" aria-hidden />{dayOffWork(job, holidays)}</p>}
           <p className="flex items-center gap-2 text-ink-2">
             {job.report_to === 'hq' ? <Building2 className="size-4" aria-hidden /> : <MapPin className="size-4" aria-hidden />}
             {job.report_to === 'hq' ? 'Report to the office first' : 'Go straight to the site'}

@@ -4,8 +4,9 @@
 import type { Job, Person } from '@/components/jobs/jobTypes'
 import type { DayLog, LeaveDay } from './scheduleData'
 import { crossesMidnight, shiftMinutes } from '@/components/jobs/shifts'
+import type { Holidays } from '@/components/jobs/dayOff'
 
-export type Sched = { jobs: Job[]; leaves: LeaveDay[]; days: DayLog[]; people: Person[] }
+export type Sched = { jobs: Job[]; leaves: LeaveDay[]; days: DayLog[]; people: Person[]; holidays: Holidays }
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
 /** The board shows at least 6:00 AM to 7:00 PM, and stretches to fit a job that starts earlier or ends later. */

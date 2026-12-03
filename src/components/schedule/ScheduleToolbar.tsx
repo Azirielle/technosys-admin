@@ -12,11 +12,11 @@ export type View = 'day' | 'week' | 'list' | 'vehicles'
 
 type Props = {
   view: View; onView: (v: View) => void; vehicles: number
-  dateLabel: string; onBoard: boolean; freeOnly: boolean; onFreeOnly: (on: boolean) => void; onStep: (n: number) => void; onToday: () => void
+  dateLabel: string; dayOff: string | null; onBoard: boolean; freeOnly: boolean; onFreeOnly: (on: boolean) => void; onStep: (n: number) => void; onToday: () => void
   search: string; onSearch: (s: string) => void; canAdd: boolean; onNew: () => void; onVip: () => void
 }
 
-export function ScheduleToolbar({ view, onView, vehicles, dateLabel, onBoard, freeOnly, onFreeOnly, onStep, onToday, search, onSearch, canAdd, onNew, onVip }: Props) {
+export function ScheduleToolbar({ view, onView, vehicles, dateLabel, dayOff, onBoard, freeOnly, onFreeOnly, onStep, onToday, search, onSearch, canAdd, onNew, onVip }: Props) {
   const find = useRef<HTMLInputElement>(null)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -36,6 +36,8 @@ export function ScheduleToolbar({ view, onView, vehicles, dateLabel, onBoard, fr
         <Button variant="secondary" size="sm" disabled={!onBoard} onClick={onToday}>Today</Button>
         <IconButton icon={ChevronRight} label={`Next ${unit}`} variant="ghost" size="sm" disabled={!onBoard} onClick={() => onStep(1)} />
         <span className="w-[17rem] truncate pl-1.5 text-heading font-semibold text-ink">{dateLabel}</span>
+        {/* Sundays and holidays in red, like a wall calendar (the panel, 3 Dec) */}
+        <span className="w-36 truncate text-small font-semibold text-danger">{dayOff}</span>
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <Tabs label="View" size="sm" value={view} onChange={onView} items={[

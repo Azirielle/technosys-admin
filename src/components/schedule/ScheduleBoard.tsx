@@ -20,8 +20,9 @@ import { NeedsYou } from './NeedsYou'
 import { ScheduleToolbar, type View } from './ScheduleToolbar'
 import { PersonDrawer } from './PersonDrawer'
 import { JobsList } from './JobsList'
-import { loadLeaveAndDays, watchSchedule, type DayLog, type LeaveDay } from './scheduleData'
+import { loadHolidays, loadLeaveAndDays, watchSchedule, type DayLog, type LeaveDay } from './scheduleData'
 import { addDays, isFree, longDate, manilaNowMinutes, weekLabel, weekStart, type Sched } from './scheduleMath'
+import { dayOffName, type Holidays } from '@/components/jobs/dayOff'
 
 export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   const supabase = useMemo(() => createClient(), [])
@@ -36,6 +37,7 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   const [loading, setLoading] = useState(true)
   const [jobs, setJobs] = useState<Job[]>([])
   const [extra, setExtra] = useState<{ leaves: LeaveDay[]; days: DayLog[] }>({ leaves: [], days: [] })
+  const [holidays, setHolidays] = useState<Holidays>(new Map())
   const [opts, setOpts] = useState<{ people: Person[]; temps: TempWorker[]; vehicles: Vehicle[]; offices: Office[] }>({ people: [], temps: [], vehicles: [], offices: [] })
   const [openId, setOpenId] = useState<string | null>(null)
   const [person, setPerson] = useState<Person | null>(null)
@@ -47,8 +49,8 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   const to = [addDays(`${month}-01`, 45), addDays(weekStart(date), 6)].sort()[1]
   const load = useCallback(async () => {
     try {
-      const [j, o, x] = await Promise.all([loadJobs(supabase, from), loadFormOptions(supabase), loadLeaveAndDays(supabase, from, to)])
-      setJobs(j); setOpts(o); setExtra(x)
+      const [j, o, x, h] = await Promise.all([loadJobs(supabase, from), loadFormOptions(supabase), loadLeaveAndDays(supabase, from, to), loadHolidays(supabase)])
+      setJobs(j); setOpts(o); setExtra(x); setHolidays(h)
     } catch (err) {
       toast.error(`Couldn't load the schedule: ${(err as Error).message}`)
     } finally {
@@ -61,7 +63,7 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   useEffect(() => { const t = setInterval(() => setNow(manilaNowMinutes()), 60000); return () => clearInterval(t) }, [])
 
   const people = useMemo(() => opts.people.filter((p) => p.role !== 'helper').sort((a, b) => a.full_name.localeCompare(b.full_name)), [opts.people])
-  const S: Sched = useMemo(() => ({ jobs, leaves: extra.leaves, days: extra.days, people }), [jobs, extra, people])
+  const S: Sched = useMemo(() => ({ jobs, leaves: extra.leaves, days: extra.days, people, holidays }), [jobs, extra, people, holidays])
   const q = search.trim().toLowerCase()
   const shown = people.filter((p) => (!q || p.full_name.toLowerCase().includes(q))
     && (!freeOnly || isFree(S, p.id, date)) && (view !== 'week' || !freeOn || isFree(S, p.id, freeOn)))
@@ -108,12 +110,13 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   }
   const step = (n: number) => setDate(addDays(date, view === 'week' ? 7 * n : n))
   const onBoard = view === 'day' || view === 'week'
+  const dayOff = view === 'day' ? dayOffName(date, holidays) : null
   const dateLabel = view === 'week' ? weekLabel(weekStart(date)) : `${longDate(date)}${date === today ? ' · today' : ''}`
 
   return (
     <Page wide className={onBoard || view === 'list' ? 'lg:h-full' : undefined}>
       <div className="flex flex-col gap-3">
-        <ScheduleToolbar view={view} onView={setView} vehicles={opts.vehicles.length} dateLabel={dateLabel} onBoard={onBoard}
+        <ScheduleToolbar view={view} onView={setView} vehicles={opts.vehicles.length} dateLabel={dateLabel} dayOff={dayOff} onBoard={onBoard}
           freeOnly={freeOnly} onFreeOnly={setFreeOnly}
           onStep={step} onToday={() => { setDate(today); setFreeOn(null) }} search={search} onSearch={setSearch}
           canAdd={!readOnly && !loading} onNew={() => setForm({ open: true, job: null })} onVip={vipJob} />
@@ -134,7 +137,7 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
           </div>
           {/* The side panel keeps room for its scrollbar, so opening or closing a part never squeezes the calendar */}
           <aside className="flex flex-col gap-3 border-t border-line p-4 [scrollbar-gutter:stable] [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0 lg:pr-2">
-            <MiniCalendar value={date} today={today} busyDays={busyDays} onPick={(d) => { setDate(d); setFreeOn(null) }} />
+            <MiniCalendar value={date} today={today} busyDays={busyDays} dayOff={(d) => dayOffName(d, holidays)} onPick={(d) => { setDate(d); setFreeOn(null) }} />
             <NeedsYou S={S} date={date} today={today} now={now} readOnly={readOnly} onOpenJob={(j) => setOpenId(j.id)} onEditJob={(job) => setForm({ open: true, job })} />
           </aside>
         </div>
@@ -146,9 +149,9 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
 
       <PersonDrawer S={S} person={person} date={view === 'week' && freeOn ? freeOn : date} today={today} now={now} readOnly={readOnly}
         onClose={() => setPerson(null)} onOpenJob={(j) => { setPerson(null); setOpenId(j.id) }} onSchedule={(p) => newJob(p, freeOn ?? date)} />
-      <JobDetailDrawer job={form.open ? null : opened} vehicles={opts.vehicles} readOnly={readOnly} onClose={() => setOpenId(null)}
+      <JobDetailDrawer holidays={holidays} job={form.open ? null : opened} vehicles={opts.vehicles} readOnly={readOnly} onClose={() => setOpenId(null)}
         onEdit={(job) => setForm({ open: true, job })} onChanged={() => { setOpenId(null); load() }} />
-      <JobFormDrawer open={form.open} job={form.job} prefill={form.prefill} people={opts.people} temps={opts.temps} vehicles={opts.vehicles} offices={opts.offices}
+      <JobFormDrawer holidays={holidays} open={form.open} job={form.job} prefill={form.prefill} people={opts.people} temps={opts.temps} vehicles={opts.vehicles} offices={opts.offices}
         onClose={() => setForm({ open: false, job: null })} onSaved={() => { setForm({ open: false, job: null }); load() }} />
     </Page>
   )

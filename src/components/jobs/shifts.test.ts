@@ -18,3 +18,15 @@ assert.equal(shiftsOverlap(day, night), false) // Mon night ends 2 AM Tue, Tue d
 assert.equal(shiftsOverlap({ ...day, start_time: '01:00', end_time: '05:00' }, night), true)
 assert.equal(shiftsOverlap({ ...day, start_date: '2026-12-07', end_date: '2026-12-07', start_time: '20:00', end_time: '23:00' }, night), true)
 console.log('shifts: all checks passed')
+
+// Holidays and Sundays
+import { dayOffName, dayOffWork } from './dayOff'
+const hol = new Map([['2026-12-25', { name: 'Christmas Day', type: 'regular' }]])
+assert.equal(dayOffName('2026-12-25', hol), 'Christmas Day')
+assert.equal(dayOffName('2026-12-06', hol), 'Sunday')
+assert.equal(dayOffName('2026-12-07', hol), null)
+assert.equal(dayOffWork({ start_date: '2026-12-25', end_date: '2026-12-25', start_time: '08:00', end_time: '17:00' }, hol), 'Holiday work · Christmas Day')
+assert.equal(dayOffWork({ start_date: '2026-12-24', end_date: '2026-12-24', start_time: '17:00', end_time: '02:00' }, hol), 'Holiday work · Christmas Day') // night shift → next day
+assert.equal(dayOffWork({ start_date: '2026-12-05', end_date: '2026-12-06', start_time: '08:00', end_time: '17:00' }, hol), 'Rest day work · Sunday')
+assert.equal(dayOffWork({ start_date: '2026-12-07', end_date: '2026-12-07', start_time: '08:00', end_time: '17:00' }, hol), null)
+console.log('dayOff: all checks passed')

@@ -3,10 +3,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePageCommand } from '@/components/commands/pageCommands'
-import { AlertTriangle, CalendarCheck, Clock, Download, Search, Users } from 'lucide-react'
+import { AlertTriangle, CalendarCheck, CalendarDays, Clock, Download, Search, Users } from 'lucide-react'
 import { getDtrRecords, type DailyAuditRecord, type EmployeeAuditSummary } from '@/app/actions/audit'
 import {
   Button,
+  ButtonLink,
   Input,
   Page,
   PageHeader,
@@ -101,6 +102,7 @@ export function DtrBoard() {
         subtitle="Days worked, lates, overtime, absences and leave per cut-off. Open someone's DTR to correct a punch."
         actions={
           <>
+            <ButtonLink href="/hr/holidays" icon={CalendarDays}>Holidays</ButtonLink>
             <Button icon={Download} onClick={() => exportDtrCsv(cutoff, shown)} disabled={loading || shown.length === 0}>Export CSV</Button>
             <Button variant="primary" icon={Download} onClick={() => exportDtrExcel(cutoff, shown)} disabled={loading || shown.length === 0}>
               Export Excel

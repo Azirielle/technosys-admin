@@ -1,6 +1,7 @@
 // Reads for the Coordinator's Scheduling page (Work v2): jobs (via jobsData), leave that is approved or waiting
 // for HR, work days (time-ins) between two dates, and the temporary workers register.
 import { createClient } from '@/lib/supabase/client'
+import type { Holidays } from '@/components/jobs/dayOff'
 
 type Client = ReturnType<typeof createClient>
 
@@ -26,6 +27,13 @@ export async function loadLeaveAndDays(supabase: Client, from: string, to: strin
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** Every active holiday (a few dozen rows), for the red days and "Holiday work" notes. */
+export async function loadHolidays(supabase: Client): Promise<Holidays> {
+  const { data, error } = await supabase.from('holidays').select('holiday_date, name, holiday_type').eq('is_active', true)
+  if (error) throw error
+  return new Map((data ?? []).map((h) => [h.holiday_date, { name: h.name, type: h.holiday_type ?? 'special' }]))
+}
 
 /** Calls `onChange` when a job, a crew list or a work day changes. Returns the unsubscribe. */
 export function watchSchedule(supabase: Client, onChange: () => void): () => void {

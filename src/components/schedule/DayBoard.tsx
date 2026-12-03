@@ -9,6 +9,7 @@ import { cx } from '@/components/ui'
 import type { Job, Person } from '@/components/jobs/jobTypes'
 import { boardHours, endOn, jobsOf, leaveOf, mins, shortClock, tailsOf, type Sched } from './scheduleMath'
 import { isNightShift } from '@/components/jobs/shifts'
+import { dayOffWork } from '@/components/jobs/dayOff'
 import { clashesOf } from './scheduleStatus'
 import { PersonHeader } from './PersonHeader'
 import { DayJobCard } from './DayJobCard'
@@ -66,7 +67,7 @@ export function DayBoard({ S, people, total, date, today, now, onOpenJob, onOpen
             )}
             {js.map((j) => {
               const from = Math.max(start * 60, mins(j.start_time)), to = Math.min(end * 60, Math.max(endOn(j), from + 60))
-              const multi = [isNightShift(j.start_time, j.end_time) ? 'Night shift' : null,
+              const multi = [isNightShift(j.start_time, j.end_time) ? 'Night shift' : null, dayOffWork(j, S.holidays),
                 j.end_date > j.start_date ? `Day ${daysBetween(j.start_date, date) + 1} of ${daysBetween(j.start_date, j.end_date) + 1}` : null].filter(Boolean).join(' · ') || null
               return (
                 <DayJobCard key={j.id} S={S} job={j} personId={p.id} personName={p.full_name} date={date} today={today} now={now} clashWith={clash.get(j.id)}

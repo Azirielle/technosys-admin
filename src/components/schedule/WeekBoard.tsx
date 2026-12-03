@@ -5,7 +5,8 @@
 'use client'
 
 import type { CSSProperties } from 'react'
-import { Moon } from 'lucide-react'
+import { Moon, Star } from 'lucide-react'
+import { dayOffName, dayOffWork } from '@/components/jobs/dayOff'
 import { isNightShift } from '@/components/jobs/shifts'
 import { Avatar, cx, initialsOf } from '@/components/ui'
 import type { Job, Person } from '@/components/jobs/jobTypes'
@@ -36,7 +37,8 @@ export function WeekBoard({ S, people, total, monday, date, today, now, freeOn, 
           <button key={d} type="button" onClick={() => onToggleFree(d)} aria-pressed={freeOn === d} title={`Show only the people free on ${weekdayShort(d)} ${dayNumber(d)}`}
             className={cx('sticky top-0 z-20 border-b border-l border-line px-2.5 py-2 text-left hover:bg-surface-hover',
               freeOn === d ? 'bg-info-soft shadow-[inset_0_-2px_0_var(--tc-info)]' : 'bg-surface-soft')}>
-            <b className={cx('block text-small', d === today ? 'text-info' : d === date ? 'text-ink underline' : 'text-ink')}>{weekdayShort(d)} {dayNumber(d)}{d === today ? ' · today' : ''}</b>
+            <b className={cx('block truncate text-small', dayOffName(d, S.holidays) ? 'text-danger' : d === today ? 'text-info' : 'text-ink', d === date && 'underline')}
+              title={dayOffName(d, S.holidays) ?? undefined}>{weekdayShort(d)} {dayNumber(d)}{d === today ? ' · today' : S.holidays.get(d) ? ` · ${S.holidays.get(d)!.name}` : ''}</b>
             <span className={cx('text-caption font-semibold', free ? 'text-success' : 'text-danger')}>{free} of {all} free</span>
             <span className="mt-1 block h-1 overflow-hidden rounded-pill bg-line-strong"><span className="block h-full bg-success" style={{ width: `${all ? (free / all) * 100 : 0}%` }} /></span>
           </button>
@@ -68,6 +70,7 @@ export function WeekBoard({ S, people, total, monday, date, today, now, freeOn, 
                       {roleOn(j, p.id) === 'lead' && <span className="shrink-0 rounded px-0.5 text-[9.5px] font-bold ring-1 ring-inset ring-line-strong">L</span>}
                       {j.is_vip && <VipTag />}
                       <WorkTypeBadge workType={j.work_type} iconOnly className="shrink-0 py-0 px-0.5" />
+                      {dayOffWork(j, S.holidays) && <Star className="size-3 shrink-0 text-info" aria-label={dayOffWork(j, S.holidays)!} />}
                       {isNightShift(j.start_time, j.end_time) && <Moon className="size-3 shrink-0 text-info" aria-label="Night shift" />}
                       <span className="truncate font-mono text-[10px]">{clock12(j.start_time)}</span>
                     </span>

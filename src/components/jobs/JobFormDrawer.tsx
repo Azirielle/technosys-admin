@@ -14,9 +14,10 @@ import { JobChecksList } from './JobChecksList'
 import { runSaveChecks } from './jobsData'
 import { PRIORITIES, REPORT_TO, WORK_TYPES, blocks, scopeLabel, clock, dateRange, manilaToday, type Job, type JobInput, type Office, type Person, type SaveCheck, type TempWorker, type Vehicle } from './jobTypes'
 import { Moon } from 'lucide-react'
+import { dayOffWork, type Holidays } from './dayOff'
 import { shiftNote } from './shifts'
 
-type Props = { open: boolean; job: Job | null; prefill?: Partial<JobInput>; people: Person[]; temps: TempWorker[]; vehicles: Vehicle[]; offices: Office[]; onClose: () => void; onSaved: () => void }
+type Props = { holidays: Holidays; open: boolean; job: Job | null; prefill?: Partial<JobInput>; people: Person[]; temps: TempWorker[]; vehicles: Vehicle[]; offices: Office[]; onClose: () => void; onSaved: () => void }
 
 function fromJob(job: Job | null, hq: Office | undefined, prefill: Partial<JobInput> = {}): JobInput {
   const m = (role: string) => job?.members.filter((x) => x.role === role && x.person_id).map((x) => x.person_id!) ?? []
@@ -37,7 +38,7 @@ function fromJob(job: Job | null, hq: Office | undefined, prefill: Partial<JobIn
   }
 }
 
-export function JobFormDrawer({ open, job, prefill, people, temps, vehicles, offices, onClose, onSaved }: Props) {
+export function JobFormDrawer({ holidays, open, job, prefill, people, temps, vehicles, offices, onClose, onSaved }: Props) {
   const supabase = useMemo(() => createClient(), [])
   const toast = useToast()
   const [form, setForm] = useState<JobInput>(() => fromJob(job, offices[0], prefill))
@@ -190,7 +191,8 @@ export function JobFormDrawer({ open, job, prefill, people, temps, vehicles, off
           <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 rounded-card bg-surface-soft p-card-sm text-small">
             <dt className="text-ink-3">Where</dt><dd className="text-ink">{form.is_vip && <span className="mr-1.5 rounded-pill bg-warning-soft px-2 py-0.5 text-micro font-semibold text-warning">VIP</span>}{form.client_name} · {form.address}</dd>
             <dt className="text-ink-3">Scope</dt><dd className="text-ink">{scopeLabel(form.scope || null) ?? '—'}</dd>
-            <dt className="text-ink-3">When</dt><dd className="text-ink">{dateRange(form.start_date, form.end_date)}, {clock(form.start_time)} – {clock(form.end_time)}</dd>
+            <dt className="text-ink-3">When</dt><dd className="text-ink">{dateRange(form.start_date, form.end_date)}, {clock(form.start_time)} – {clock(form.end_time)}
+              {[shiftNote(form.start_time, form.end_time, form.start_date), dayOffWork(form, holidays)].filter(Boolean).map((n) => <span key={n} className="block text-caption font-medium text-info">{n}</span>)}</dd>
             <dt className="text-ink-3">Report to</dt><dd className="text-ink">{REPORT_TO.find((r) => r.value === form.report_to)?.label}</dd>
             <dt className="text-ink-3">Lead</dt><dd className="text-ink">{name(form.lead_id) ?? '—'}</dd>
             <dt className="text-ink-3">Others</dt><dd className="text-ink">{[...form.crew_ids, ...form.helper_ids].map(name).filter(Boolean).join(', ') || 'None'}{form.driver_id ? ` · Driver: ${name(form.driver_id)}` : ''}{form.temp_worker_ids.length ? ` · ${form.temp_worker_ids.length} ${form.temp_worker_ids.length === 1 ? 'helper' : 'helpers'}` : ''}</dd>
