@@ -155,7 +155,8 @@ export async function getDtrRecords(
     const aggregatedSummaries: EmployeeAuditSummary[] = profiles.map(profile => {
       const empLogs = dtrLogs.filter(l => l.technician_id === profile.id);
       const empScheds = allJobs
-        .filter((s, i, all) => s.technician_id === profile.id && all.findIndex((o) => o.id === s.id && o.technician_id === s.technician_id) === i)
+        // One per shift: a multi-day job has one row per day (deduping by job id alone kept only its first day)
+        .filter((s, i, all) => s.technician_id === profile.id && all.findIndex((o) => o.id === s.id && o.technician_id === s.technician_id && o.start_time === s.start_time) === i)
         .sort((a, b) => a.start_time.localeCompare(b.start_time));
       const approvedOtOn = (day: string) =>
         (otRequests || []).filter((o) => o.technician_id === profile.id && o.request_date === day).reduce((sum, o) => sum + Number(o.requested_hours || 0), 0);
@@ -183,14 +184,14 @@ export async function getDtrRecords(
       const dailyBreakdown = datesList.map(dateStr => {
         // Matching Schedule on this date (in Manila time)
         const sched = empScheds.find(s => {
-          const sDate = getManilaDateString(new Date(s.start_time));
+          const sDate = s.duty_date ?? getManilaDateString(new Date(s.start_time));
           return sDate === dateStr;
         });
 
         // Matching Time Log on this date (in Manila time)
         const log = empLogs.find(l => {
           if (!l.app_time_in) return false;
-          const lDate = getManilaDateString(new Date(l.app_time_in));
+          const lDate = ('work_date' in l && l.work_date) || getManilaDateString(new Date(l.app_time_in));
           return lDate === dateStr;
         });
 

@@ -2,7 +2,7 @@
 // phone time in?) and clashes (two jobs at once). Also "Needs you": each problem with its next step.
 // Plain functions; no database calls.
 import type { Job } from '@/components/jobs/jobTypes'
-import { atRisk, checksOf, clock12, dayLogOf, jobsOf, jobsOn, leaveOf, manilaClock, mins, onLeave, type Sched, type Tone } from './scheduleMath'
+import { atRisk, checksOf, clock12, dayLogOf, endOn, jobsOf, jobsOn, leaveOf, manilaClock, mins, onLeave, type Sched, type Tone } from './scheduleMath'
 
 export type Label = { label: string; tone: Tone; detail?: string }
 
@@ -53,7 +53,7 @@ export function attendanceOf(S: Sched, personId: string, date: string, today: st
 export function clashesOf(S: Sched, personId: string, date: string): Map<string, Job[]> {
   const js = jobsOf(S, personId, date), out = new Map<string, Job[]>()
   for (const a of js) {
-    const hit = js.filter((b) => b.id !== a.id && mins(a.start_time) < mins(b.end_time) && mins(b.start_time) < mins(a.end_time))
+    const hit = js.filter((b) => b.id !== a.id && mins(a.start_time) < endOn(b) && mins(b.start_time) < endOn(a))
     if (hit.length) out.set(a.id, hit)
   }
   return out

@@ -90,4 +90,5 @@ export type DtrJob = {
   end_time: string | null;
   status: string | null;
   work_type?: string | null;
+  duty_date?: string; // Work v2: the day this shift counts for (a night shift counts for the next day)
 }

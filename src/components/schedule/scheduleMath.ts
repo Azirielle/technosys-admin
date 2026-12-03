@@ -3,6 +3,7 @@
 // or need a check (leave waiting for HR, a helper as lead). Plain functions; no database calls.
 import type { Job, Person } from '@/components/jobs/jobTypes'
 import type { DayLog, LeaveDay } from './scheduleData'
+import { crossesMidnight, shiftMinutes } from '@/components/jobs/shifts'
 
 export type Sched = { jobs: Job[]; leaves: LeaveDay[]; days: DayLog[]; people: Person[] }
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
@@ -48,17 +49,25 @@ export const onLeave = (S: Sched, personId: string, date: string) => !!leaveOf(S
 export const isFree = (S: Sched, personId: string, date: string) => !jobsOf(S, personId, date).length && !onLeave(S, personId, date)
 export const dayLogOf = (S: Sched, personId: string, date: string) => S.days.find((d) => d.person_id === personId && d.work_date === date)
 export const roleOn = (j: Job, personId: string) => j.members.find((m) => m.person_id === personId)?.role
+/** Where a job's bar ends on its own day, in minutes: midnight (1440) for a shift that runs into the next morning. */
+export const endOn = (j: Job) => (crossesMidnight(j.start_time, j.end_time) ? 1440 : mins(j.end_time))
+/** Shifts from the day before that run past midnight into this day (the early-morning part of a night shift). */
+export const tailsOn = (S: Sched, date: string) => {
+  const prev = addDays(date, -1)
+  return S.jobs.filter((j) => live(j) && crossesMidnight(j.start_time, j.end_time) && j.start_date <= prev && j.end_date >= prev)
+}
+export const tailsOf = (S: Sched, personId: string, date: string) => tailsOn(S, date).filter((j) => j.members.some((m) => m.person_id === personId))
 
 /** Booked hours that day: start to end of each job (the DTR's lunch rule isn't applied here; in-house has no hours on the board). */
 export function hoursOf(S: Sched, personId: string, date: string) {
-  return jobsOf(S, personId, date).filter((j) => j.work_type !== 'in_house').reduce((h, j) => h + Math.max(0, mins(j.end_time) - mins(j.start_time)) / 60, 0)
+  return jobsOf(S, personId, date).filter((j) => j.work_type !== 'in_house').reduce((h, j) => h + shiftMinutes(j.start_time, j.end_time) / 60, 0)
 }
 
 /** First and last hour the Day board shows: 6 AM–7 PM, wider if a job that day starts earlier or ends later. */
 export function boardHours(S: Sched, date: string): { start: number; end: number } {
   const js = jobsOn(S, date)
-  const first = Math.min(DAY_START * 60, ...js.map((j) => mins(j.start_time)))
-  const last = Math.max(DAY_END * 60, ...js.map((j) => mins(j.end_time)))
+  const first = tailsOn(S, date).length ? 0 : Math.min(DAY_START * 60, ...js.map((j) => mins(j.start_time)))
+  const last = Math.max(DAY_END * 60, ...js.map(endOn))
   return { start: Math.floor(first / 60), end: Math.min(24, Math.ceil(last / 60)) }
 }
 

@@ -11,6 +11,7 @@ import { sendSmsToUser } from '@/lib/sms'
 import { logActivity } from './activity'
 import { PRIORITY, SCOPES, blocks, clock, dateRange, type JobInput } from '@/components/jobs/jobTypes'
 import type { Json } from '@/lib/supabase/database.types'
+import { shiftsOverlap } from '@/components/jobs/shifts'
 
 type Result = { ok: true; jobId: string; notified: number; notReached: string[]; moved: string[] } | { ok: false; error: string }
 
@@ -21,7 +22,8 @@ function problemsIn(i: JobInput): string | null {
   if (!Number.isFinite(i.site_lat) || !Number.isFinite(i.site_lon)) return 'Put the pin on the map.'
   if (!i.start_date || !i.end_date) return 'Pick the dates.'
   if (i.end_date < i.start_date) return 'The last day is before the first day.'
-  if (!i.start_time || !i.end_time || i.end_time <= i.start_time) return 'The end time must be after the start time.'
+  if (!i.start_time || !i.end_time) return 'Enter the start and end times.'
+  if (i.end_time === i.start_time) return 'The start and end times are the same.' // an earlier end time = ends the next morning
   if (i.report_to === 'hq' && !i.hq_office_id) return 'Pick the office they report to.'
   if (!i.lead_id) return 'Pick the lead.'
   if (i.driver_id && !i.vehicle_id) return 'Pick the vehicle for the driver.'
@@ -52,8 +54,7 @@ async function vipClashes(supabase: Supa, personIds: string[], input: JobInput, 
     .in('person_id', personIds).is('removed_at', null)
   if (error) return null
   return (data ?? []).filter(({ job: j }) => j.id !== vipId && ['planned', 'ongoing'].includes(j.status)
-    && j.start_date <= input.end_date && j.end_date >= input.start_date
-    && j.start_time.slice(0, 5) < input.end_time && j.end_time.slice(0, 5) > input.start_time)
+    && shiftsOverlap(j, input))
 }
 
 /**

@@ -5,6 +5,8 @@
 'use client'
 
 import type { CSSProperties } from 'react'
+import { Moon } from 'lucide-react'
+import { isNightShift } from '@/components/jobs/shifts'
 import { Avatar, cx, initialsOf } from '@/components/ui'
 import type { Job, Person } from '@/components/jobs/jobTypes'
 import { addDays, atRisk, checksOf, dayNumber, isFree, jobsOf, leaveOf, roleOn, clock12, weekdayShort, type Sched } from './scheduleMath'
@@ -66,6 +68,7 @@ export function WeekBoard({ S, people, total, monday, date, today, now, freeOn, 
                       {roleOn(j, p.id) === 'lead' && <span className="shrink-0 rounded px-0.5 text-[9.5px] font-bold ring-1 ring-inset ring-line-strong">L</span>}
                       {j.is_vip && <VipTag />}
                       <WorkTypeBadge workType={j.work_type} iconOnly className="shrink-0 py-0 px-0.5" />
+                      {isNightShift(j.start_time, j.end_time) && <Moon className="size-3 shrink-0 text-info" aria-label="Night shift" />}
                       <span className="truncate font-mono text-[10px]">{clock12(j.start_time)}</span>
                     </span>
                   </button>

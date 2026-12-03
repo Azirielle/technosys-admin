@@ -13,6 +13,8 @@ import { JobCrewFields, type CrewValue } from './JobCrewFields'
 import { JobChecksList } from './JobChecksList'
 import { runSaveChecks } from './jobsData'
 import { PRIORITIES, REPORT_TO, WORK_TYPES, blocks, scopeLabel, clock, dateRange, manilaToday, type Job, type JobInput, type Office, type Person, type SaveCheck, type TempWorker, type Vehicle } from './jobTypes'
+import { Moon } from 'lucide-react'
+import { shiftNote } from './shifts'
 
 type Props = { open: boolean; job: Job | null; prefill?: Partial<JobInput>; people: Person[]; temps: TempWorker[]; vehicles: Vehicle[]; offices: Office[]; onClose: () => void; onSaved: () => void }
 
@@ -87,7 +89,7 @@ export function JobFormDrawer({ open, job, prefill, people, temps, vehicles, off
   // What each step still needs before Next (null = ready)
   const missing = (n: number): string | null => {
     if (n === 1) return !form.client_name.trim() ? 'Enter the client.' : !form.scope ? 'Pick the scope of work.' : !form.address.trim() ? 'Enter the address.' : !pinned ? 'Place the pin on the map.' : null
-    if (n === 2) return !(form.start_date && form.end_date && form.start_time && form.end_time) ? 'Enter the days and times.' : form.end_time <= form.start_time ? 'The end time must be after the start.' : form.report_to === 'hq' && !form.hq_office_id ? 'Pick the office they report to.' : null
+    if (n === 2) return !(form.start_date && form.end_date && form.start_time && form.end_time) ? 'Enter the days and times.' : form.end_time === form.start_time ? 'The start and end times are the same.' : form.report_to === 'hq' && !form.hq_office_id ? 'Pick the office they report to.' : null
     if (n === 3) return !form.lead_id ? 'Pick the lead.' : form.driver_id && !form.vehicle_id ? 'Pick the vehicle for the driver.' : blocked ? 'Fix the red rows first.' : null
     return null
   }
@@ -140,7 +142,10 @@ export function JobFormDrawer({ open, job, prefill, people, temps, vehicles, off
             <Field label="Start" htmlFor="job-start-time" required><Input id="job-start-time" type="time" value={form.start_time} onChange={(e) => set({ start_time: e.target.value })} /></Field>
             <Field label="End" htmlFor="job-end-time" required><Input id="job-end-time" type="time" value={form.end_time} onChange={(e) => set({ end_time: e.target.value })} /></Field>
           </div>
-          <p className="text-caption text-ink-3">Time-in opens 1 hour before the start. Late from 1 minute after the start. Same hours every day of the job.</p>
+          {shiftNote(form.start_time, form.end_time, form.start_date) && (
+            <p className="flex items-center gap-1.5 rounded-control bg-info-soft px-3 py-2 text-small font-medium text-info"><Moon className="size-4" aria-hidden />{shiftNote(form.start_time, form.end_time, form.start_date)}</p>
+          )}
+          <p className="text-caption text-ink-3">Time-in opens 1 hour before the start. Late from 1 minute after the start. Same hours every day of the job. An end time earlier than the start means it ends the next morning; 9 hours or more past midnight is a night shift (it counts as the next day's duty).</p>
           <h3 className="mt-2 text-small font-medium text-ink">How they report</h3>
           <div className="grid grid-cols-1 gap-stack sm:grid-cols-2">
             <Field label="Priority" htmlFor="job-priority" hint={form.is_vip ? 'A VIP squeeze-in always shows as Urgent.' : undefined}>

@@ -7,7 +7,8 @@
 import { useState, type CSSProperties } from 'react'
 import { cx } from '@/components/ui'
 import type { Job, Person } from '@/components/jobs/jobTypes'
-import { boardHours, jobsOf, leaveOf, mins, shortClock, type Sched } from './scheduleMath'
+import { boardHours, endOn, jobsOf, leaveOf, mins, shortClock, tailsOf, type Sched } from './scheduleMath'
+import { isNightShift } from '@/components/jobs/shifts'
 import { clashesOf } from './scheduleStatus'
 import { PersonHeader } from './PersonHeader'
 import { DayJobCard } from './DayJobCard'
@@ -50,6 +51,7 @@ export function DayBoard({ S, people, total, date, today, now, onOpenJob, onOpen
       {people.map((p) => {
         const leave = leaveOf(S, p.id, date), away = !!leave && !leave.pending
         const js = jobsOf(S, p.id, date).filter((j) => j.work_type !== 'in_house'), clash = clashesOf(S, p.id, date)
+        const tails = tailsOf(S, p.id, date).filter((j) => j.work_type !== 'in_house')
         const lanes = laneOf(js), count = Math.max(1, ...[...lanes.values()].map((l) => l + 1))
         const top = leave?.pending ? LEAVE + 4 : 4, laneH = (DAY_ROW - top - 4) / count
         return [
@@ -63,14 +65,21 @@ export function DayBoard({ S, people, total, date, today, now, onOpenJob, onOpen
               </span>
             )}
             {js.map((j) => {
-              const from = Math.max(start * 60, mins(j.start_time)), to = Math.min(end * 60, Math.max(mins(j.end_time), from + 60))
-              const multi = j.end_date > j.start_date ? `Day ${daysBetween(j.start_date, date) + 1} of ${daysBetween(j.start_date, j.end_date) + 1}` : null
+              const from = Math.max(start * 60, mins(j.start_time)), to = Math.min(end * 60, Math.max(endOn(j), from + 60))
+              const multi = [isNightShift(j.start_time, j.end_time) ? 'Night shift' : null,
+                j.end_date > j.start_date ? `Day ${daysBetween(j.start_date, date) + 1} of ${daysBetween(j.start_date, j.end_date) + 1}` : null].filter(Boolean).join(' · ') || null
               return (
                 <DayJobCard key={j.id} S={S} job={j} personId={p.id} personName={p.full_name} date={date} today={today} now={now} clashWith={clash.get(j.id)}
                   highlighted={hover === j.id && j.members.length > 1} onHover={setHover} onOpen={onOpenJob} dayOf={multi} compact={count > 1}
                   style={{ left: `calc(${pct(from)}% + 2px)`, width: `calc(${pct(to) - pct(from)}% - 4px)`, top: top + (lanes.get(j.id) ?? 0) * laneH, height: laneH - 2 }} />
               )
             })}
+            {/* The early-morning part of last night's shift */}
+            {tails.map((j) => (
+              <DayJobCard key={`tail-${j.id}`} S={S} job={j} personId={p.id} personName={p.full_name} date={date} today={today} now={now}
+                highlighted={false} onHover={setHover} onOpen={onOpenJob} dayOf="from last night" compact={count > 1}
+                style={{ left: 2, width: `calc(${pct(mins(j.end_time))}% - 4px)`, top, height: laneH - 2 }} />
+            ))}
             {date === today && now > start * 60 && now < end * 60 && (
               <div className="pointer-events-none absolute inset-y-0 z-[2] w-0.5 bg-danger" style={{ left: `${pct(now)}%` }} />
             )}
