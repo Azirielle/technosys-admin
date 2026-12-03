@@ -3,15 +3,15 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Ban, Building2, MapPin, Pencil, Truck } from 'lucide-react'
+import { Ban, Building2, CheckCircle2, MapPin, Pencil, Truck } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { cancelJob } from '@/app/actions/jobs'
+import { cancelJob, markJobDone } from '@/app/actions/jobs'
 import { formatAgo } from '@/lib/format'
 import { Avatar, Badge, Button, Drawer, Field, Input, SkeletonText, useToast } from '@/components/ui'
 import { loadJobEvents, type JobEvent } from './jobsData'
 import { PriorityBadge } from './PriorityBadge'
 import { WorkTypeBadge } from './WorkTypeBadge'
-import { ROLE_LABEL, STATUS, clock, dateRange, scopeLabel, type Job, type Vehicle } from './jobTypes'
+import { ROLE_LABEL, STATUS, clock, dateRange, manilaToday, scopeLabel, type Job, type Vehicle } from './jobTypes'
 import { Moon, Star } from 'lucide-react'
 import { shiftNote } from './shifts'
 import { dayOffWork, type Holidays } from './dayOff'
@@ -51,6 +51,15 @@ export function JobDetailDrawer({ job, vehicles, holidays, readOnly = false, onC
     onChanged()
   }
 
+  async function finish() {
+    setBusy(true)
+    const res = await markJobDone(job!.id)
+    setBusy(false)
+    if (!res.ok) return toast.error(res.error ?? "Couldn't mark it done.")
+    toast.success('Marked done.')
+    onChanged()
+  }
+
   return (
     <Drawer isOpen onClose={onClose} title={job.is_vip ? `VIP · ${job.client_name}` : job.client_name} subtitle={scopeLabel(job.scope) ?? job.project_name ?? undefined}
       headerExtra={<span className="flex items-center gap-1.5"><WorkTypeBadge workType={job.work_type} /><PriorityBadge job={job} /><Badge tone={status.tone} dot>{status.label}</Badge></span>}
@@ -62,6 +71,7 @@ export function JobDetailDrawer({ job, vehicles, holidays, readOnly = false, onC
       ) : (
         <>
           <Button variant="ghost" icon={Ban} onClick={() => setCancelling(true)}>Cancel job</Button>
+          {job.end_date <= manilaToday() && <Button variant="secondary" icon={CheckCircle2} loading={busy} onClick={finish}>Mark done</Button>}
           <Button variant="primary" icon={Pencil} onClick={() => onEdit(job)}>Change</Button>
         </>
       )) : undefined}>

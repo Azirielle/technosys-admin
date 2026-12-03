@@ -2,7 +2,7 @@
 // phone time in?) and clashes (two jobs at once). Also "Needs you": each problem with its next step.
 // Plain functions; no database calls.
 import type { Job } from '@/components/jobs/jobTypes'
-import { atRisk, checksOf, clock12, dayLogOf, endOn, jobsOf, jobsOn, leaveOf, manilaClock, mins, onLeave, type Sched, type Tone } from './scheduleMath'
+import { addDays, atRisk, checksOf, clock12, dayLogOf, endOn, jobsOf, jobsOn, leaveOf, manilaClock, mins, onLeave, type Sched, type Tone } from './scheduleMath'
 
 export type Label = { label: string; tone: Tone; detail?: string }
 
@@ -99,6 +99,26 @@ export function needsOf(S: Sched, date: string, today: string, now: number): Nee
   // A past day can't be fixed any more (no acting lead, no call, no crew change): show what happened, without buttons
   const shown = date < today ? out.map((n) => ({ ...n, actions: [] })) : out
   return shown.sort((a, b) => Number(b.tone === 'danger') - Number(a.tone === 'danger'))
+}
+
+/**
+ * Every open problem, not just the day on screen (the panel, 3 Dec 2026), grouped by when it is. A problem stays until
+ * its cause is fixed. Past days only keep what can still be fixed (a job never marked done or cancelled); what can't
+ * (didn't time in, late) is already in the DTR, so it closes when the day ends.
+ */
+export type DatedNeed = Need & { date: string }
+export function openNeeds(S: Sched, today: string, now: number): { today: DatedNeed[]; upcoming: DatedNeed[]; past: DatedNeed[] } {
+  const seen = new Set<string>()
+  const dated = (date: string, ns: Need[]) => ns.filter((n) => !seen.has(n.key) && seen.add(n.key)).map((n) => ({ ...n, date }))
+  const upcoming: DatedNeed[] = []
+  for (let d = addDays(today, 1); d <= addDays(today, 30); d = addDays(d, 1)) upcoming.push(...dated(d, needsOf(S, d, today, now).map((n) => ({ ...n, key: n.key.startsWith('clash-') ? `${n.key}-${d}` : n.key }))))
+  const past: DatedNeed[] = S.jobs
+    .filter((j) => (j.status === 'planned' || j.status === 'ongoing') && j.end_date < today && j.end_date >= addDays(today, -30))
+    .sort((a, b) => b.end_date.localeCompare(a.end_date))
+    .map((j) => ({ key: `unfinished-${j.id}`, date: j.end_date, tone: 'warning' as const,
+      text: `${j.client_name} was never marked done or cancelled. Check with the lead, then mark it done or cancel it.`,
+      actions: [{ kind: 'open' as const, label: 'Open job', job: j }] }))
+  return { today: dated(today, needsOf(S, today, today, now)), upcoming, past }
 }
 
 const minsToClock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`

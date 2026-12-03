@@ -138,7 +138,7 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
           {/* The side panel keeps room for its scrollbar, so opening or closing a part never squeezes the calendar */}
           <aside className="flex flex-col gap-3 border-t border-line p-4 [scrollbar-gutter:stable] [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0 lg:pr-2">
             <MiniCalendar value={date} today={today} busyDays={busyDays} dayOff={(d) => dayOffName(d, holidays)} onPick={(d) => { setDate(d); setFreeOn(null) }} />
-            <NeedsYou S={S} date={date} today={today} now={now} readOnly={readOnly} onOpenJob={(j) => setOpenId(j.id)} onEditJob={(job) => setForm({ open: true, job })} />
+            <NeedsYou S={S} today={today} now={now} readOnly={readOnly} onOpenJob={(j) => setOpenId(j.id)} onEditJob={(job) => setForm({ open: true, job })} onPickDay={(d) => { setDate(d); setFreeOn(null) }} />
           </aside>
         </div>
       ) : view === 'list' ? (

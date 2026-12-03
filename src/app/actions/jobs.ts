@@ -211,6 +211,20 @@ export async function cancelJob(jobId: string, reason: string): Promise<{ ok: bo
   return { ok: true, notReached: res.notReached }
 }
 
+/** The Coordinator marks a job done (the crew forgot to tap "Job done" when timing out), so it leaves "Needs you". */
+export async function markJobDone(jobId: string): Promise<{ ok: boolean; error?: string }> {
+  const { authorized, userId } = await verifyRoleAccess('schedules', true)
+  if (!authorized || !userId) return { ok: false, error: 'Only the Coordinator can finish jobs.' }
+  const supabase = await createClient()
+  const { data: job, error } = await supabase.from('jobs').update({ status: 'done', updated_at: new Date().toISOString() })
+    .eq('id', jobId).in('status', ['planned', 'ongoing']).select('client_name').single()
+  if (error || !job) return { ok: false, error: "Couldn't mark it done. Refresh and try again." }
+  await supabase.from('job_events').insert({ job_id: jobId, kind: 'finished', by_id: userId })
+  await logActivity('job_done', 'jobs', `Marked job "${job.client_name}" done`)
+  revalidatePath('/coordinator/jobs')
+  return { ok: true }
+}
+
 export async function saveVehicle(v: { name: string; plate: string; home_office_id: string; status: 'active' | 'in_repair' | 'retired' }, id?: string) {
   const { authorized } = await verifyRoleAccess('schedules', true)
   if (!authorized) return { ok: false, error: 'Only the Coordinator can manage vehicles.' }
