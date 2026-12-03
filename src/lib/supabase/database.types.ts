@@ -2539,6 +2539,7 @@ export type Database = {
       time_out: {
         Args: {
           p_device_id: string
+          p_job_finished?: boolean
           p_lat: number
           p_lon: number
           p_queued_at?: string
