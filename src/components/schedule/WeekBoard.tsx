@@ -1,6 +1,7 @@
 // WeekBoard: one row per person, Monday to Sunday. Multi-day jobs stretch across their days, leave is shaded,
 // and each day header shows how many are free; click a header to show only the people free that day.
-// Click an empty cell to schedule that person on that day, a job to open it.
+// Click an empty cell to schedule that person on that day, a job to open it. Fits the width; every row has the
+// same height so the board shows people in pages instead of scrolling.
 'use client'
 
 import type { CSSProperties } from 'react'
@@ -11,19 +12,22 @@ import { JOB_TONE, VIP_TONE } from './scheduleStyles'
 import { VipTag } from '@/components/jobs/VipTag'
 import { WorkTypeBadge } from '@/components/jobs/WorkTypeBadge'
 
+export const WEEK_ROW = 68 // px, every person's row
+export const WEEK_HEAD = 64 // px, the days row
+
 type Props = {
-  S: Sched; people: Person[]; monday: string; date: string; today: string; now: number; freeOn: string | null
+  S: Sched; people: Person[]; total: number; monday: string; date: string; today: string; now: number; freeOn: string | null
   onToggleFree: (d: string) => void; onOpenJob: (job: Job) => void; onOpenPerson: (p: Person) => void; onNew?: (p: Person, day: string) => void // none = read-only
 }
 
-export function WeekBoard({ S, people, monday, date, today, now, freeOn, onToggleFree, onOpenJob, onOpenPerson, onNew }: Props) {
+export function WeekBoard({ S, people, total, monday, date, today, now, freeOn, onToggleFree, onOpenJob, onOpenPerson, onNew }: Props) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const all = S.people.length
-  const grid: CSSProperties = { gridTemplateColumns: '184px repeat(7, minmax(112px, 1fr))' }
+  const grid: CSSProperties = { gridTemplateColumns: '184px repeat(7, minmax(0, 1fr))', gridTemplateRows: `${WEEK_HEAD}px`, gridAutoRows: WEEK_ROW }
 
   return (
-    <div className="grid min-w-[980px]" style={grid}>
-      <div className="sticky left-0 top-0 z-30 border-b border-line bg-surface-soft px-3 py-2 text-caption text-ink-2">{all} field staff</div>
+    <div className="grid w-full" style={grid}>
+      <div className="sticky left-0 top-0 z-30 border-b border-line bg-surface-soft px-3 py-2 text-caption text-ink-2">{total} technicians</div>
       {days.map((d) => {
         const free = S.people.filter((p) => isFree(S, p.id, d)).length
         return (
@@ -48,20 +52,22 @@ export function WeekBoard({ S, people, monday, date, today, now, freeOn, onToggl
           const l = leaveOf(S, p.id, d), empty = !!onNew && !js.length && !(l && !l.pending)
           cells.push(
             <div key={d} onClick={empty ? () => onNew!(p, d) : undefined} style={{ gridColumn: `span ${span}` }}
-              className={cx('relative flex min-h-10 flex-col gap-1 border-b border-l border-line p-1', d === today && 'bg-info-soft/40',
+              className={cx('relative flex min-w-0 flex-col gap-0.5 overflow-hidden border-b border-l border-line p-1', d === today && 'bg-info-soft/40',
                 freeOn && d !== freeOn && 'opacity-40', empty && 'group cursor-pointer hover:bg-surface-hover')}>
               {l && <span className={cx('truncate rounded-chip px-1.5 py-0.5 text-caption', l.pending ? 'bg-warning-soft text-warning' : 'bg-surface-soft text-ink-2 ring-1 ring-inset ring-line-strong')}>{l.type} leave{l.pending ? ' · waiting for HR' : ''}</span>}
               {starts.map((j) => {
                 const risk = atRisk(S, j, d, today, now).includes(p.full_name), check = checksOf(S, j, d).length > 0
                 return (
                   <button key={j.id} type="button" onClick={() => onOpenJob(j)} title={`${j.client_name} · ${clock12(j.start_time)} – ${clock12(j.end_time)}`}
-                    className={cx('flex min-w-0 items-baseline gap-1.5 rounded-chip px-2 py-1 text-left text-caption', JOB_TONE[j.status], j.is_vip && j.status !== 'cancelled' && VIP_TONE,
+                    className={cx('flex min-w-0 flex-col rounded-chip px-1.5 py-0.5 text-left text-micro', JOB_TONE[j.status], j.is_vip && j.status !== 'cancelled' && VIP_TONE,
                       risk ? 'ring-2 ring-inset ring-danger' : check ? 'ring-2 ring-inset ring-warning' : '')}>
-                    {roleOn(j, p.id) === 'lead' && <span className="shrink-0 rounded px-1 text-[10px] font-bold text-ink-2 ring-1 ring-inset ring-line-strong">L</span>}
-                    {j.is_vip && <VipTag />}
-                    <WorkTypeBadge workType={j.work_type} className="text-[10px] py-0 px-1" />
-                    <b className="min-w-0 truncate font-semibold text-ink">{j.client_name}</b>
-                    <span className="ml-auto shrink-0 font-mono text-[10.5px] text-ink-2">{clock12(j.start_time)}</span>
+                    <b className="truncate text-caption font-semibold text-ink">{j.client_name}</b>
+                    <span className="flex min-w-0 items-center gap-1 text-ink-2">
+                      {roleOn(j, p.id) === 'lead' && <span className="shrink-0 rounded px-0.5 text-[9.5px] font-bold ring-1 ring-inset ring-line-strong">L</span>}
+                      {j.is_vip && <VipTag />}
+                      <WorkTypeBadge workType={j.work_type} iconOnly className="shrink-0 py-0 px-0.5" />
+                      <span className="truncate font-mono text-[10px]">{clock12(j.start_time)}</span>
+                    </span>
                   </button>
                 )
               })}
@@ -71,7 +77,7 @@ export function WeekBoard({ S, people, monday, date, today, now, freeOn, onToggl
         }
         return [
           <button key={`${p.id}-name`} type="button" onClick={() => onOpenPerson(p)} title={p.full_name}
-            className="sticky left-0 z-10 flex min-h-10 items-center gap-2 border-b border-line bg-surface px-2.5 text-left hover:bg-surface-hover">
+            className="sticky left-0 z-10 flex min-w-0 items-center gap-2 border-b border-line bg-surface px-2.5 text-left hover:bg-surface-hover">
             {p.avatar_url ? <Avatar name={p.full_name} src={p.avatar_url} size="xs" />
               : <span className="grid size-6 shrink-0 place-items-center rounded-pill bg-surface-soft text-[10px] font-semibold text-ink">{initialsOf(p.full_name)}</span>}
             <span className="min-w-0 truncate text-small font-medium text-ink">{p.full_name}</span>

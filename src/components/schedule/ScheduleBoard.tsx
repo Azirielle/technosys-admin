@@ -4,17 +4,17 @@
 // Jobs, people and empty slots open side drawers. readOnly = HR with borrowed access.
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Page, cx, useToast } from '@/components/ui'
+import { Page, Pagination, cx, useToast } from '@/components/ui'
 import { usePageCommand } from '@/components/commands/pageCommands'
 import { JobDetailDrawer } from '@/components/jobs/JobDetailDrawer'
 import { JobFormDrawer } from '@/components/jobs/JobFormDrawer'
 import { VehiclesPanel } from '@/components/jobs/VehiclesPanel'
 import { loadFormOptions, loadJobs } from '@/components/jobs/jobsData'
 import { manilaToday, type Job, type JobInput, type Office, type Person, type TempWorker, type Vehicle } from '@/components/jobs/jobTypes'
-import { DayBoard } from './DayBoard'
-import { WeekBoard } from './WeekBoard'
+import { DAY_HEAD, DAY_ROW, DayBoard } from './DayBoard'
+import { WEEK_HEAD, WEEK_ROW, WeekBoard } from './WeekBoard'
 import { MiniCalendar } from './MiniCalendar'
 import { NeedsYou } from './NeedsYou'
 import { ScheduleToolbar, type View } from './ScheduleToolbar'
@@ -71,6 +71,21 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
     return set
   }, [jobs])
   const opened = jobs.find((j) => j.id === openId) ?? null
+  // People in pages, as many rows as fit the board's height (no scrolling)
+  const boardBox = useRef<HTMLDivElement>(null)
+  const [boxH, setBoxH] = useState(0)
+  const [page, setPage] = useState(1)
+  useEffect(() => {
+    const box = boardBox.current
+    if (!box) return
+    const r = new ResizeObserver(() => setBoxH(box.clientHeight))
+    r.observe(box)
+    return () => r.disconnect()
+  }, [loading, view])
+  const [head, row] = view === 'week' ? [WEEK_HEAD, WEEK_ROW] : [DAY_HEAD, DAY_ROW]
+  const perPage = boxH && window.matchMedia('(min-width: 1024px)').matches ? Math.max(3, Math.floor((boxH - head) / row)) : shown.length || 1
+  const pages = Math.max(1, Math.ceil(shown.length / perPage)), onPage = Math.min(page, pages)
+  const pageOf = shown.slice((onPage - 1) * perPage, onPage * perPage)
 
   usePageCommand(readOnly ? ['open'] : ['new', 'open'], (command, id) => {
     if (command === 'new') return setForm({ open: true, job: null })
@@ -107,20 +122,21 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
       {onBoard ? (
         // One white workspace like the reference: the board and the side
         // panel. On wide screens it fills the rest of the screen and only the board scrolls inside.
-        <div className={cx('grid overflow-hidden rounded-card bg-surface shadow-card lg:min-h-[380px] lg:flex-1 lg:grid-rows-[minmax(0,1fr)]', view === 'day' && 'lg:grid-cols-[minmax(0,1fr)_260px]')}>
+        <div className={cx('grid overflow-hidden rounded-card bg-surface shadow-card lg:min-h-[380px] lg:flex-1 lg:grid-rows-[minmax(0,1fr)]', 'lg:grid-cols-[minmax(0,1fr)_260px]')}>
           <div className="flex min-h-0 min-w-0 flex-col">
-            <div className="max-h-[75vh] min-h-0 flex-1 overflow-auto lg:max-h-none">
+            <div ref={boardBox} className="min-h-0 flex-1 overflow-hidden">
               {loading ? <p className="p-8 text-center text-small text-ink-2">Loading the schedule…</p> : view === 'day'
-                ? <DayBoard S={S} people={shown} date={date} today={today} now={now} onOpenJob={(j) => setOpenId(j.id)} onOpenPerson={setPerson} onNew={readOnly ? undefined : (p, t) => newJob(p, date, t)} />
-                : <WeekBoard S={S} people={shown} monday={weekStart(date)} date={date} today={today} now={now} freeOn={freeOn}
+                ? <DayBoard S={S} people={pageOf} total={shown.length} date={date} today={today} now={now} onOpenJob={(j) => setOpenId(j.id)} onOpenPerson={setPerson} onNew={readOnly ? undefined : (p, t) => newJob(p, date, t)} />
+                : <WeekBoard S={S} people={pageOf} total={shown.length} monday={weekStart(date)} date={date} today={today} now={now} freeOn={freeOn}
                     onToggleFree={(d) => setFreeOn(freeOn === d ? null : d)} onOpenJob={(j) => setOpenId(j.id)} onOpenPerson={setPerson} onNew={readOnly ? undefined : (p, d) => newJob(p, d)} />}
             </div>
+            {!loading && pages > 1 && <Pagination currentPage={onPage} totalPages={pages} totalItems={shown.length} itemsPerPage={perPage} onPageChange={setPage} itemNamePlural="technicians" />}
           </div>
           {/* The side panel keeps room for its scrollbar, so opening or closing a part never squeezes the calendar */}
-          {view === 'day' && <aside className="flex flex-col gap-3 border-t border-line p-4 [scrollbar-gutter:stable] [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0 lg:pr-2">
+          <aside className="flex flex-col gap-3 border-t border-line p-4 [scrollbar-gutter:stable] [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0 lg:pr-2">
             <MiniCalendar value={date} today={today} busyDays={busyDays} onPick={(d) => { setDate(d); setFreeOn(null) }} />
             <NeedsYou S={S} date={date} today={today} now={now} readOnly={readOnly} onOpenJob={(j) => setOpenId(j.id)} onEditJob={(job) => setForm({ open: true, job })} />
-          </aside>}
+          </aside>
         </div>
       ) : view === 'list' ? (
         <JobsList jobs={jobs} loading={loading} onOpen={(j) => setOpenId(j.id)} />
