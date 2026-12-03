@@ -1,34 +1,27 @@
 // ScheduleBoard: the Coordinator's Scheduling page (Work v2), laid out like the FieldCamp "Resource" view. Day = one column per person through the day;
-// Week = one row per person; List = all jobs as a table; Vehicles; Temporary workers. Beside the board: the
-// month, the day's agenda and "Needs you". Day and Week fill the screen height: only the board scrolls, not the page.
+// Week = one row per person; List = all jobs as a table; Vehicles. Beside the board: the month and "Needs you".
+// Technicians only: helpers don't time in, so they're typed names on the job, not rows here. Day and Week fill the screen height: only the board scrolls, not the page.
 // Jobs, people and empty slots open side drawers. readOnly = HR with borrowed access.
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Page, Tabs, cx, useToast } from '@/components/ui'
+import { Page, cx, useToast } from '@/components/ui'
 import { usePageCommand } from '@/components/commands/pageCommands'
 import { JobDetailDrawer } from '@/components/jobs/JobDetailDrawer'
 import { JobFormDrawer } from '@/components/jobs/JobFormDrawer'
-import { WorkTypeBadge } from '@/components/jobs/WorkTypeBadge'
 import { VehiclesPanel } from '@/components/jobs/VehiclesPanel'
 import { loadFormOptions, loadJobs } from '@/components/jobs/jobsData'
 import { manilaToday, type Job, type JobInput, type Office, type Person, type TempWorker, type Vehicle } from '@/components/jobs/jobTypes'
 import { DayBoard } from './DayBoard'
 import { WeekBoard } from './WeekBoard'
 import { MiniCalendar } from './MiniCalendar'
-import { DayAgenda } from './DayAgenda'
 import { NeedsYou } from './NeedsYou'
-import { DayJobsPanel } from './DayJobsPanel'
 import { ScheduleToolbar, type View } from './ScheduleToolbar'
 import { PersonDrawer } from './PersonDrawer'
-import { ScheduleStats } from './ScheduleStats'
 import { JobsList } from './JobsList'
-import { TempWorkersPanel } from './TempWorkersPanel'
-import { loadLeaveAndDays, loadTempWorkers, watchSchedule, type DayLog, type LeaveDay, type TempWorkerItem } from './scheduleData'
+import { loadLeaveAndDays, watchSchedule, type DayLog, type LeaveDay } from './scheduleData'
 import { addDays, isFree, longDate, manilaNowMinutes, weekLabel, weekStart, type Sched } from './scheduleMath'
-
-type Who = 'all' | 'technician' | 'helper' | 'free'
 
 export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   const supabase = useMemo(() => createClient(), [])
@@ -36,7 +29,7 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   const today = manilaToday()
   const [view, setView] = useState<View>('day')
   const [date, setDate] = useState(today)
-  const [who, setWho] = useState<Who>('all')
+  const [freeOnly, setFreeOnly] = useState(false)
   const [search, setSearch] = useState('')
   const [freeOn, setFreeOn] = useState<string | null>(null)
   const [now, setNow] = useState(manilaNowMinutes)
@@ -44,7 +37,6 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   const [jobs, setJobs] = useState<Job[]>([])
   const [extra, setExtra] = useState<{ leaves: LeaveDay[]; days: DayLog[] }>({ leaves: [], days: [] })
   const [opts, setOpts] = useState<{ people: Person[]; temps: TempWorker[]; vehicles: Vehicle[]; offices: Office[] }>({ people: [], temps: [], vehicles: [], offices: [] })
-  const [tempList, setTempList] = useState<TempWorkerItem[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
   const [person, setPerson] = useState<Person | null>(null)
   const [form, setForm] = useState<{ open: boolean; job: Job | null; prefill?: Partial<JobInput> }>({ open: false, job: null })
@@ -55,8 +47,8 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   const to = [addDays(`${month}-01`, 45), addDays(weekStart(date), 6)].sort()[1]
   const load = useCallback(async () => {
     try {
-      const [j, o, x, t] = await Promise.all([loadJobs(supabase, from), loadFormOptions(supabase), loadLeaveAndDays(supabase, from, to), loadTempWorkers(supabase)])
-      setJobs(j); setOpts(o); setExtra(x); setTempList(t)
+      const [j, o, x] = await Promise.all([loadJobs(supabase, from), loadFormOptions(supabase), loadLeaveAndDays(supabase, from, to)])
+      setJobs(j); setOpts(o); setExtra(x)
     } catch (err) {
       toast.error(`Couldn't load the schedule: ${(err as Error).message}`)
     } finally {
@@ -68,12 +60,11 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   useEffect(() => watchSchedule(supabase, load), [supabase, load])
   useEffect(() => { const t = setInterval(() => setNow(manilaNowMinutes()), 60000); return () => clearInterval(t) }, [])
 
-  const people = useMemo(() => [...opts.people].sort((a, b) =>
-    (a.role === b.role ? 0 : a.role === 'technician' ? -1 : 1) || a.full_name.localeCompare(b.full_name)), [opts.people])
+  const people = useMemo(() => opts.people.filter((p) => p.role !== 'helper').sort((a, b) => a.full_name.localeCompare(b.full_name)), [opts.people])
   const S: Sched = useMemo(() => ({ jobs, leaves: extra.leaves, days: extra.days, people }), [jobs, extra, people])
   const q = search.trim().toLowerCase()
-  const shown = people.filter((p) => (who === 'all' || who === 'free' || p.role === who) && (!q || p.full_name.toLowerCase().includes(q))
-    && (who !== 'free' || isFree(S, p.id, date)) && (view !== 'week' || !freeOn || isFree(S, p.id, freeOn)))
+  const shown = people.filter((p) => (!q || p.full_name.toLowerCase().includes(q))
+    && (!freeOnly || isFree(S, p.id, date)) && (view !== 'week' || !freeOn || isFree(S, p.id, freeOn)))
   const busyDays = useMemo(() => {
     const set = new Set<string>()
     for (const j of jobs) if (j.status !== 'cancelled') for (let d = j.start_date; d <= j.end_date; d = addDays(d, 1)) set.add(d)
@@ -107,31 +98,14 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   return (
     <Page wide className={onBoard || view === 'list' ? 'lg:h-full' : undefined}>
       <div className="flex flex-col gap-3">
-        <ScheduleToolbar view={view} onView={setView} vehicles={opts.vehicles.length} temps={tempList.filter((t) => t.status === 'active').length}
-          dateLabel={onBoard ? dateLabel : null} /* the date bar only where it changes something (Day, Week) */
+        <ScheduleToolbar view={view} onView={setView} vehicles={opts.vehicles.length} dateLabel={dateLabel} onBoard={onBoard}
+          freeOnly={freeOnly} onFreeOnly={setFreeOnly}
           onStep={step} onToday={() => { setDate(today); setFreeOn(null) }} search={search} onSearch={setSearch}
           canAdd={!readOnly && !loading} onNew={() => setForm({ open: true, job: null })} onVip={vipJob} />
-        <div className="flex flex-col gap-2 border-y border-line py-2">
-          {/* Filters and day stats only work on Day / Week; List, Vehicles and Helpers keep the same row with the legend */}
-          {onBoard && <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <span className="flex items-center gap-2">
-              <span className="text-micro font-semibold tracking-wide text-ink-3 uppercase">Filters</span>
-              <Tabs label="Show" size="sm" value={who} onChange={setWho} items={[
-                { value: 'all', label: 'Everyone' }, { value: 'technician', label: 'Technicians' }, { value: 'helper', label: 'Helpers' }, { value: 'free', label: 'Free' },
-              ]} />
-            </span>
-            <ScheduleStats S={S} date={date} today={today} now={now} />
-          </div>}
-          <div className="flex flex-wrap items-center gap-2 text-micro text-ink-3">
-            <span>Kinds of work:</span>
-            <WorkTypeBadge workType="on_site" className="text-[10.5px] py-0 px-1.5" />
-            <WorkTypeBadge workType="in_house" className="text-[10.5px] py-0 px-1.5" />
-            <WorkTypeBadge workType="out_of_town" className="text-[10.5px] py-0 px-1.5" />          </div>
-        </div>
       </div>
 
       {onBoard ? (
-        // One white workspace like the reference: the board (with the jobs table under it on Day) and the side
+        // One white workspace like the reference: the board and the side
         // panel. On wide screens it fills the rest of the screen and only the board scrolls inside.
         <div className={cx('grid overflow-hidden rounded-card bg-surface shadow-card lg:min-h-[380px] lg:flex-1 lg:grid-rows-[minmax(0,1fr)]', view === 'day' && 'lg:grid-cols-[minmax(0,1fr)_260px]')}>
           <div className="flex min-h-0 min-w-0 flex-col">
@@ -141,21 +115,17 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
                 : <WeekBoard S={S} people={shown} monday={weekStart(date)} date={date} today={today} now={now} freeOn={freeOn}
                     onToggleFree={(d) => setFreeOn(freeOn === d ? null : d)} onOpenJob={(j) => setOpenId(j.id)} onOpenPerson={setPerson} onNew={readOnly ? undefined : (p, d) => newJob(p, d)} />}
             </div>
-            {view === 'day' && !loading && <DayJobsPanel S={S} date={date} today={today} now={now} onOpenJob={(j) => setOpenId(j.id)} />}
           </div>
           {/* The side panel keeps room for its scrollbar, so opening or closing a part never squeezes the calendar */}
           {view === 'day' && <aside className="flex flex-col gap-3 border-t border-line p-4 [scrollbar-gutter:stable] [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0 lg:pr-2">
             <MiniCalendar value={date} today={today} busyDays={busyDays} onPick={(d) => { setDate(d); setFreeOn(null) }} />
             <NeedsYou S={S} date={date} today={today} now={now} readOnly={readOnly} onOpenJob={(j) => setOpenId(j.id)} onEditJob={(job) => setForm({ open: true, job })} />
-            <DayAgenda S={S} date={date} today={today} now={now} onOpenJob={(j) => setOpenId(j.id)} />
           </aside>}
         </div>
       ) : view === 'list' ? (
         <JobsList jobs={jobs} loading={loading} onOpen={(j) => setOpenId(j.id)} />
-      ) : view === 'vehicles' ? (
-        <VehiclesPanel vehicles={opts.vehicles} offices={opts.offices} readOnly={readOnly} onChanged={load} />
       ) : (
-        <TempWorkersPanel workers={tempList} readOnly={readOnly} onChanged={load} />
+        <VehiclesPanel vehicles={opts.vehicles} offices={opts.offices} readOnly={readOnly} onChanged={load} />
       )}
 
       <PersonDrawer S={S} person={person} date={view === 'week' && freeOn ? freeOn : date} today={today} now={now} readOnly={readOnly}

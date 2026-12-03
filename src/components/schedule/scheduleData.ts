@@ -6,7 +6,6 @@ type Client = ReturnType<typeof createClient>
 
 export type LeaveDay = { person_id: string; type: string; start_date: string; end_date: string; pending: boolean }
 export type DayLog = { person_id: string; work_date: string; time_in: string; time_out: string | null; late_minutes: number; status: string }
-export type TempWorkerItem = { id: string; full_name: string; contact_number: string; emergency_contact: string | null; notes: string | null; status: string }
 
 /** Leave (approved or waiting for HR) and work days that touch the dates from..to. */
 export async function loadLeaveAndDays(supabase: Client, from: string, to: string): Promise<{ leaves: LeaveDay[]; days: DayLog[] }> {
@@ -27,13 +26,6 @@ export async function loadLeaveAndDays(supabase: Client, from: string, to: strin
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-
-/** Everyone in the temporary workers register (active and inactive). */
-export async function loadTempWorkers(supabase: Client): Promise<TempWorkerItem[]> {
-  const { data, error } = await supabase.from('casual_helpers').select('id, full_name, contact_number, emergency_contact, notes, status').order('full_name')
-  if (error) throw error
-  return (data ?? []).map((t) => ({ ...t, status: t.status ?? 'active' })) as TempWorkerItem[]
-}
 
 /** Calls `onChange` when a job, a crew list or a work day changes. Returns the unsubscribe. */
 export function watchSchedule(supabase: Client, onChange: () => void): () => void {

@@ -14,9 +14,10 @@ export const HELP: Record<string, Help> = {
   jobs: {
     title: 'Scheduling',
     steps: [
-      'Day shows each person as a column; Week shows the whole week. Pick a day in the calendar on the right.',
+      'Each technician is a row. Day shows the hours across the top; Week shows the 7 days. Pick a day in the calendar on the right.',
+      'Kinds of work: On-site (blue pin), In-house (grey building), Out-of-town (yellow van). Tick "Free only" to see who can still take a job.',
       'New job: fill in Where (client, address, pin), When, Who, then Check & save. The crew gets a push.',
-      'Click an empty slot in a person\'s column to start a job for them at that time.',
+      'Click an empty slot in a person\'s row to start a job for them at that time.',
       'VIP squeeze-in: for an urgent client today. It may take people already booked; their other job shows in "Needs you" so you can call that client.',
       'Click a job to see its crew and history, change it (say why) or cancel it.',
     ],
