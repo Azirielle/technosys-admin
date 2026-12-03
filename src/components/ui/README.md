@@ -43,6 +43,7 @@ To change the look (for example, the warm "Sand" palette), edit only `tokens.css
 | `Checkbox` | Checklists and yes/no options, with the label beside it | |
 | `Badge` | Status words: Pending (`warning`), Approved (`success`), Rejected (`danger`), Draft (`neutral`), Drafted by AI (`info`) | Show status by colour alone |
 | `StatusDot` | A quieter status in busy tables ("Timed in") | |
+| `NotifyDot` | A small red dot on a nav item or field that still needs action. Wrap the icon: `<NotifyDot show={waiting > 0} label="Leaves waiting for you">…</NotifyDot>`, or put it alone inside a `relative` element. ON while work is waiting, OFF when it is done; read-only things (announcements) are done once opened | Leave it on after the work is done, or use it for counts (use a `Badge` or `Tabs` count) |
 | `Card`, `CardHeader` | Any white block on a page. `padded={false}` when a list or table touches the edges | Nest cards inside cards |
 | `ListCard`, `ListRow` | A short list with a title and "Open →" link (overview pages) | Use it for long lists; use a table |
 | `StatTile`, `StatRow` | One big number with a label; `href` makes it a link to where you act on it | Show more than 4 in a row |

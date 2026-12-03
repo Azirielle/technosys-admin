@@ -1,6 +1,6 @@
 // Preview of the small UI pieces (buttons, fields, badges, tabs, avatars) for the hidden /ui page.
 'use client'
-import { Check, Download, Plus, Search, Trash2 } from 'lucide-react'
+import { Calendar, Check, Download, MessageSquare, Plus, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import {
   Avatar,
@@ -12,6 +12,7 @@ import {
   Field,
   IconButton,
   Input,
+  NotifyDot,
   SearchSelect,
   Select,
   StatusDot,
@@ -94,6 +95,12 @@ export function ShowcaseControls() {
           <Badge tone="info">Drafted by AI</Badge>
           <StatusDot tone="success">Timed in</StatusDot>
           <StatusDot tone="danger">Outside site</StatusDot>
+          <NotifyDot label="Leaves waiting for you">
+            <Calendar className="size-4 text-ink-2" />
+          </NotifyDot>
+          <NotifyDot show={false} label="Tickets waiting for your reply">
+            <MessageSquare className="size-4 text-ink-2" />
+          </NotifyDot>
         </div>
         <div className="mt-4">
           <Tabs

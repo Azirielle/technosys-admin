@@ -31,7 +31,14 @@ import {
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { AccountModals } from './AccountModals'
 import { createClient } from '@/lib/supabase/client'
-import { Avatar } from '@/components/ui'
+import { Avatar, NotifyDot } from '@/components/ui'
+import { hrNavDots } from '@/app/actions/navDots'
+import { loadPendingPhoneRequests } from '@/components/files/signInActions'
+import { loadFormOptions, loadJobs } from '@/components/jobs/jobsData'
+import { manilaToday } from '@/components/jobs/jobTypes'
+import { loadHolidays, loadLeaveAndDays, watchSchedule } from '@/components/schedule/scheduleData'
+import { addDays, manilaNowMinutes, type Sched } from '@/components/schedule/scheduleMath'
+import { openNeeds } from '@/components/schedule/scheduleStatus'
 import {
   getSystemOverrides,
   fetchRemoteOverrides,
@@ -265,6 +272,76 @@ export function AdminDock({
     }
   }, [navItems, role])
 
+  // Red dots on HR's nav while work waits; refreshed on every page change and when the data changes.
+  const [dots, setDots] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (role !== 'hr') return
+    const supabase = createClient()
+    let alive = true
+    const reload = async () => {
+      try {
+        const [d, phones] = await Promise.all([hrNavDots(), loadPendingPhoneRequests(supabase)])
+        const next: Record<string, string> = {}
+        if (d.leaves) next['/hr/leaves'] = 'Leave requests waiting for you'
+        if (d.tickets) next['/hr/tickets'] = 'Tickets waiting for your reply'
+        if (phones.size > 0) next['/hr/files'] = 'New phone requests waiting for you'
+        if (alive) setDots(next)
+      } catch {
+        // No dots is better than a broken menu
+      }
+    }
+    reload()
+    const channel = supabase.channel(`nav-dots-${Date.now()}`)
+    for (const table of ['leaves', 'tickets', 'ticket_comments', 'device_change_requests']) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => reload())
+    }
+    channel.subscribe()
+    return () => {
+      alive = false
+      supabase.removeChannel(channel)
+    }
+  }, [role, pathname])
+
+  // Red dot on Coordinator's Scheduling nav item while "Needs you" has open items; refreshed on page change and schedule updates.
+  useEffect(() => {
+    if (role !== 'coordinator') return
+    const supabase = createClient()
+    let alive = true
+    const reload = async () => {
+      try {
+        const today = manilaToday()
+        const from = addDays(today, -31)
+        const to = addDays(today, 31)
+        const [jobs, opts, extra, holidays] = await Promise.all([
+          loadJobs(supabase, from),
+          loadFormOptions(supabase),
+          loadLeaveAndDays(supabase, from, to),
+          loadHolidays(supabase),
+        ])
+        const S: Sched = {
+          jobs,
+          leaves: extra.leaves,
+          days: extra.days,
+          people: opts.people.filter((p) => p.role !== 'helper'),
+          holidays,
+        }
+        const { today: todayNeeds, upcoming, past } = openNeeds(S, today, manilaNowMinutes())
+        const hasOpen = todayNeeds.length + upcoming.length + past.length > 0
+        if (alive) {
+          setDots(hasOpen ? { '/coordinator/jobs': 'Scheduling problems waiting for you' } : {})
+        }
+      } catch {
+        // No dots is better than a broken menu
+      }
+    }
+    reload()
+    const unwatch = watchSchedule(supabase, reload)
+    return () => {
+      alive = false
+      unwatch()
+    }
+  }, [role, pathname])
+
   const isDark = mounted && resolvedTheme === 'dark'
 
   const isItemActive = (href: string) => {
@@ -359,7 +436,9 @@ export function AdminDock({
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="w-5 h-5 flex items-center justify-center shrink-0">
-                        <IconComponent className="w-4 h-4" />
+                        <NotifyDot show={!!dots[item.href]} label={dots[item.href] ?? ''}>
+                          <IconComponent className="w-4 h-4" />
+                        </NotifyDot>
                       </div>
                       <span
                         className={`text-small font-medium whitespace-nowrap ${
