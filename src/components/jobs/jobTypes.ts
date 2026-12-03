@@ -44,6 +44,8 @@ export type Job = {
   is_vip: boolean
   /** Set when a VIP job took someone from this job; cleared when the Coordinator saves this job */
   vip_note: string | null
+  /** Helpers named on the job (no app account, no time-in) */
+  helper_names: string[]
   members: JobMember[]
 }
 
@@ -79,7 +81,8 @@ export type JobInput = {
   helper_ids: string[]
   driver_id: string | null
   vehicle_id: string | null
-  temp_worker_ids: string[]
+  temp_worker_ids: string[] // temporary workers kept on older jobs (no new ones since 3 Dec)
+  helper_names: string[] // helpers are typed names now (no app, no time-in)
   is_vip: boolean
   /** Required when changing a job that's already saved */
   change_reason: string

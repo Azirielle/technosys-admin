@@ -75,6 +75,7 @@ export function JobDetailDrawer({ job, vehicles, holidays, readOnly = false, onC
             {job.report_to === 'hq' ? <Building2 className="size-4" aria-hidden /> : <MapPin className="size-4" aria-hidden />}
             {job.report_to === 'hq' ? 'Report to the office first' : 'Go straight to the site'}
           </p>
+          {job.helper_names?.length > 0 && <p className="text-ink-2">Helpers (no app): <span className="text-ink">{job.helper_names.join(', ')}</span></p>}
           {job.notes && <p className="rounded-control bg-surface-soft px-3 py-2 text-ink-2">{job.notes}</p>}
           {job.status === 'cancelled' && job.cancel_reason && <p className="rounded-control bg-danger-soft px-3 py-2 text-danger">Cancelled: {job.cancel_reason}</p>}
         </section>

@@ -12,12 +12,13 @@ import { JobSiteFields, type SiteValue } from './JobSiteFields'
 import { JobCrewFields, type CrewValue } from './JobCrewFields'
 import { JobChecksList } from './JobChecksList'
 import { runSaveChecks } from './jobsData'
-import { PRIORITIES, REPORT_TO, WORK_TYPES, blocks, scopeLabel, clock, dateRange, manilaToday, type Job, type JobInput, type Office, type Person, type SaveCheck, type TempWorker, type Vehicle } from './jobTypes'
+import { PRIORITIES, REPORT_TO, WORK_TYPES, blocks, scopeLabel, clock, dateRange, manilaToday, type Job, type JobInput, type Office, type Person, type SaveCheck, type Vehicle } from './jobTypes'
 import { Moon } from 'lucide-react'
 import { dayOffWork, type Holidays } from './dayOff'
 import { shiftNote } from './shifts'
+import { useSavedEntries } from './savedEntries'
 
-type Props = { holidays: Holidays; open: boolean; job: Job | null; prefill?: Partial<JobInput>; people: Person[]; temps: TempWorker[]; vehicles: Vehicle[]; offices: Office[]; onClose: () => void; onSaved: () => void }
+type Props = { holidays: Holidays; open: boolean; job: Job | null; prefill?: Partial<JobInput>; people: Person[]; vehicles: Vehicle[]; offices: Office[]; onClose: () => void; onSaved: () => void }
 
 function fromJob(job: Job | null, hq: Office | undefined, prefill: Partial<JobInput> = {}): JobInput {
   const m = (role: string) => job?.members.filter((x) => x.role === role && x.person_id).map((x) => x.person_id!) ?? []
@@ -31,6 +32,7 @@ function fromJob(job: Job | null, hq: Office | undefined, prefill: Partial<JobIn
     lead_id: m('lead')[0] ?? '', crew_ids: m('crew'), helper_ids: m('helper'),
     driver_id: driver?.person_id ?? null, vehicle_id: driver?.vehicle_id ?? null,
     temp_worker_ids: job?.members.filter((x) => x.temp_worker_id).map((x) => x.temp_worker_id!) ?? [],
+    helper_names: job?.helper_names ?? [],
     is_vip: job?.is_vip ?? false,
     change_reason: '',
     // A new job started from the Scheduling board: the person, day and time already picked
@@ -38,7 +40,8 @@ function fromJob(job: Job | null, hq: Office | undefined, prefill: Partial<JobIn
   }
 }
 
-export function JobFormDrawer({ holidays, open, job, prefill, people, temps, vehicles, offices, onClose, onSaved }: Props) {
+export function JobFormDrawer({ holidays, open, job, prefill, people, vehicles, offices, onClose, onSaved }: Props) {
+  const saved = useSavedEntries(open)
   const supabase = useMemo(() => createClient(), [])
   const toast = useToast()
   const [form, setForm] = useState<JobInput>(() => fromJob(job, offices[0], prefill))
@@ -132,7 +135,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, temps, veh
         </div>
         {step === 1 && <section className="flex flex-col gap-stack">
           <h3 className="text-small font-medium text-ink">Where</h3>
-          <JobSiteFields value={site} pinned={pinned} onChange={(p) => { set(p); if (p.site_lat !== undefined) setPinned(true) }} />
+          <JobSiteFields value={site} saved={saved.sites} pinned={pinned} onChange={(p) => { set(p); if (p.site_lat !== undefined) setPinned(true) }} />
         </section>}
 
         {step === 2 && <section className="flex flex-col gap-stack">
@@ -146,7 +149,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, temps, veh
           {shiftNote(form.start_time, form.end_time, form.start_date) && (
             <p className="flex items-center gap-1.5 rounded-control bg-info-soft px-3 py-2 text-small font-medium text-info"><Moon className="size-4" aria-hidden />{shiftNote(form.start_time, form.end_time, form.start_date)}</p>
           )}
-          <p className="text-caption text-ink-3">Time-in opens 1 hour before the start. Late from 1 minute after the start. Same hours every day of the job. An end time earlier than the start means it ends the next morning; 9 hours or more past midnight is a night shift (it counts as the next day's duty).</p>
+          <p className="text-caption text-ink-3">Time-in opens 1 hour before the start. Late from 1 minute after the start. Same hours every day of the job. An end time earlier than the start means it ends the next morning; 9 hours or more past midnight is a night shift (it counts as the next day&apos;s duty).</p>
           <h3 className="mt-2 text-small font-medium text-ink">How they report</h3>
           <div className="grid grid-cols-1 gap-stack sm:grid-cols-2">
             <Field label="Priority" htmlFor="job-priority" hint={form.is_vip ? 'A VIP squeeze-in always shows as Urgent.' : undefined}>
@@ -172,7 +175,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, temps, veh
           <h3 className="text-small font-medium text-ink">Who</h3>
           <Checkbox checked={form.is_vip} onChange={(e) => set({ is_vip: e.target.checked })} label="VIP (urgent)"
             hint="A client needs it right now, or management calls the technician to the Pacita office for a task (residential; put the Pacita office as the place). May take people already booked at the same time: saving moves them here, and their other job asks you to call that client." />
-          <JobCrewFields value={crew} onChange={set} people={people} temps={temps} vehicles={vehicles} needsDriver={form.report_to === 'hq'} />
+          <JobCrewFields value={crew} onChange={set} people={people} savedHelpers={saved.helpers} legacyTemps={job?.members.filter((m) => m.temp_worker_id) ?? []} vehicles={vehicles} needsDriver={form.report_to === 'hq'} />
           <JobChecksList checks={checks} checking={checking} extra={extra} vip={form.is_vip} days={{ from: form.start_date, to: form.end_date }} />
         </section>}
 
@@ -195,7 +198,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, temps, veh
               {[shiftNote(form.start_time, form.end_time, form.start_date), dayOffWork(form, holidays)].filter(Boolean).map((n) => <span key={n} className="block text-caption font-medium text-info">{n}</span>)}</dd>
             <dt className="text-ink-3">Report to</dt><dd className="text-ink">{REPORT_TO.find((r) => r.value === form.report_to)?.label}</dd>
             <dt className="text-ink-3">Lead</dt><dd className="text-ink">{name(form.lead_id) ?? '—'}</dd>
-            <dt className="text-ink-3">Others</dt><dd className="text-ink">{[...form.crew_ids, ...form.helper_ids].map(name).filter(Boolean).join(', ') || 'None'}{form.driver_id ? ` · Driver: ${name(form.driver_id)}` : ''}{form.temp_worker_ids.length ? ` · ${form.temp_worker_ids.length} ${form.temp_worker_ids.length === 1 ? 'helper' : 'helpers'}` : ''}</dd>
+            <dt className="text-ink-3">Others</dt><dd className="text-ink">{[...form.crew_ids, ...form.helper_ids].map(name).filter(Boolean).join(', ') || 'None'}{form.driver_id ? ` · Driver: ${name(form.driver_id)}` : ''}{form.helper_names.length ? ` · Helpers: ${form.helper_names.join(', ')}` : ''}</dd>
           </dl>
           <JobChecksList checks={checks} checking={checking} extra={extra} vip={form.is_vip} days={{ from: form.start_date, to: form.end_date }} />
         <Field label="Notes for the crew (optional)" htmlFor="job-notes"><Textarea id="job-notes" rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Bring the ladder. Gate pass at the guard house." /></Field>

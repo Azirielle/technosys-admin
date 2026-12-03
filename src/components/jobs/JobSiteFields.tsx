@@ -1,14 +1,16 @@
 // JobSiteFields: the "where" part of the job form: client, address search, the pin on the map and the
 // time-in circle the crew must be inside. Uses the admin's address search (/api/geocode) and pin map. Pasting
-// coordinates (e.g. from Google Maps) into the Address box moves the pin there instead.
+// coordinates (e.g. from Google Maps) moves the pin there, and the box then asks for the real address of that spot (the
+// phone shows it instead of the numbers). ▼ lists the sites used in the last 30 days (the panel, 3 Dec 2026).
 'use client'
 
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
-import { MapPin, Maximize2, Search } from 'lucide-react'
+import { ChevronDown, Crosshair, MapPin, Maximize2, Search, X } from 'lucide-react'
 import { Button, Field, IconButton, Input, Modal, Select, Skeleton } from '@/components/ui'
 import { parseCoords } from './coords'
 import { SCOPES, type Scope } from './jobTypes'
+import type { SavedSite } from './savedEntries'
 
 const GeofenceMap = dynamic(() => import('@/components/dashboard/GeofenceMap'), {
   ssr: false,
@@ -18,8 +20,13 @@ const GeofenceMap = dynamic(() => import('@/components/dashboard/GeofenceMap'), 
 export type SiteValue = { client_name: string; scope: Scope | ''; address: string; site_lat: number; site_lon: number; site_radius_m: number }
 type Found = { place_id?: string | number; display_name: string; lat: string; lon: string }
 
-export function JobSiteFields({ value, onChange, pinned }: { value: SiteValue; onChange: (patch: Partial<SiteValue>) => void; pinned: boolean }) {
+type Props = { value: SiteValue; onChange: (patch: Partial<SiteValue>) => void; pinned: boolean; saved: SavedSite[] }
+
+export function JobSiteFields({ value, onChange, pinned, saved }: Props) {
   const [found, setFound] = useState<Found[]>([])
+  const [spot, setSpot] = useState<string | null>(null) // the coordinates the pin came from; the box then wants the real address
+  const [list, setList] = useState(false) // the saved sites list
+  const pinAt = (text: string, c: [number, number]) => { setFound([]); setSpot(text.trim()); onChange({ address: '', site_lat: c[0], site_lon: c[1] }) }
   const [big, setBig] = useState(false) // the large map window
   const map = (
     <GeofenceMap lat={value.site_lat} lon={value.site_lon} radius={value.site_radius_m}
@@ -28,7 +35,7 @@ export function JobSiteFields({ value, onChange, pinned }: { value: SiteValue; o
 
   async function search(q: string) {
     onChange({ address: q })
-    if (q.trim().length < 3 || parseCoords(q)) return setFound([]) // coordinates aren't searched: Enter pins them
+    if (spot || q.trim().length < 3 || parseCoords(q)) return setFound([]) // coordinates aren't searched (Enter pins them); nor the real address of a pinned spot
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`)
       const data = await res.json()
@@ -49,17 +56,29 @@ export function JobSiteFields({ value, onChange, pinned }: { value: SiteValue; o
         </Field>
       </div>
 
-      <Field label="Address" htmlFor="job-address" required hint="Can't find it? Type the full address, search a nearby landmark or barangay to move the map, then click the exact spot. Or paste coordinates (14.3439, 121.0617 · 14.334444° N, 121.029167° E · 14°20′04″N 121°01′45″E) and the pin moves; typed ones move it when you press Enter.">
-        <div className="relative">
-          <Input id="job-address" icon={Search} value={value.address} onChange={(e) => search(e.target.value)}
+      {spot && (
+        <p className="-mb-2 flex items-center gap-2 text-small text-ink-2">
+          <span className="flex items-center gap-1.5 rounded-pill bg-info-soft py-1 pr-1 pl-3 font-medium text-info">
+            <Crosshair className="size-3.5" aria-hidden />Pinned at {spot}
+            <button type="button" onClick={() => setSpot(null)} aria-label="Search an address instead" className="cursor-pointer rounded-pill p-1 hover:bg-surface"><X className="size-3.5" aria-hidden /></button>
+          </span>
+        </p>
+      )}
+      <Field label={spot ? "What's the real address of this spot?" : 'Address'} htmlFor="job-address" required
+        hint={spot ? 'The crew sees this on their phone instead of the coordinates. The pin stays where the coordinates put it.'
+          : "Can't find it? Type the full address, search a nearby landmark or barangay to move the map, then click the exact spot. Or paste coordinates (14.3439, 121.0617 · 14.334444° N, 121.029167° E · 14°20′04″N 121°01′45″E) and the pin moves; typed ones move it when you press Enter."}>
+        <div className="relative flex gap-2">
+          {saved.length > 0 && (
+            <Button variant="secondary" icon={ChevronDown} aria-expanded={list} onClick={() => { setFound([]); setList(!list) }} title="Sites used in the last 30 days">Saved</Button>
+          )}
+          <Input id="job-address" icon={spot ? MapPin : Search} value={value.address} onChange={(e) => search(e.target.value)}
             // Pasted coordinates (e.g. from Google Maps) move the pin; only on paste, so typing is never affected
             onPaste={(e) => {
               const text = e.clipboardData.getData('text')
               const c = parseCoords(text)
               if (c) {
                 e.preventDefault()
-                setFound([])
-                onChange({ address: text.trim(), site_lat: c[0], site_lon: c[1] })
+                pinAt(text, c)
               }
             }}
             // Enter on typed coordinates moves the pin (and never submits the form)
@@ -68,12 +87,24 @@ export function JobSiteFields({ value, onChange, pinned }: { value: SiteValue; o
                 const c = parseCoords(value.address)
                 if (c) {
                   e.preventDefault()
-                  setFound([])
-                  onChange({ address: value.address.trim(), site_lat: c[0], site_lon: c[1] })
+                  pinAt(value.address, c)
                 }
               }
             }}
-            placeholder="Search an address or building" autoComplete="off" />
+            placeholder={spot ? 'Blk 5 Lot 2, Pacita Complex, San Pedro, Laguna' : 'Search an address or building'} autoComplete="off" />
+          {list && (
+            <ul className="absolute top-full right-0 left-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-control bg-surface p-1 shadow-raised">
+              {saved.map((s) => (
+                <li key={s.id}>
+                  <button type="button" onClick={() => { setList(false); setSpot(null); onChange({ client_name: s.name, address: s.address, site_lat: s.site_lat, site_lon: s.site_lon }) }}
+                    className="flex w-full cursor-pointer flex-col rounded-chip px-3 py-2 text-left hover:bg-surface-soft">
+                    <b className="text-small font-semibold text-ink">{s.name}</b>
+                    <span className="truncate text-caption text-ink-2">{s.address}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {found.length > 0 && (
             <ul className="absolute top-full right-0 left-0 z-30 mt-1 max-h-52 overflow-y-auto rounded-control bg-surface p-1 shadow-raised">
               {found.map((r, i) => (

@@ -151,7 +151,7 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
         onClose={() => setPerson(null)} onOpenJob={(j) => { setPerson(null); setOpenId(j.id) }} onSchedule={(p) => newJob(p, freeOn ?? date)} />
       <JobDetailDrawer holidays={holidays} job={form.open ? null : opened} vehicles={opts.vehicles} readOnly={readOnly} onClose={() => setOpenId(null)}
         onEdit={(job) => setForm({ open: true, job })} onChanged={() => { setOpenId(null); load() }} />
-      <JobFormDrawer holidays={holidays} open={form.open} job={form.job} prefill={form.prefill} people={opts.people} temps={opts.temps} vehicles={opts.vehicles} offices={opts.offices}
+      <JobFormDrawer holidays={holidays} open={form.open} job={form.job} prefill={form.prefill} people={opts.people} vehicles={opts.vehicles} offices={opts.offices}
         onClose={() => setForm({ open: false, job: null })} onSaved={() => { setForm({ open: false, job: null }); load() }} />
     </Page>
   )

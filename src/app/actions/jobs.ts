@@ -12,6 +12,7 @@ import { logActivity } from './activity'
 import { PRIORITY, SCOPES, blocks, clock, dateRange, type JobInput } from '@/components/jobs/jobTypes'
 import type { Json } from '@/lib/supabase/database.types'
 import { shiftsOverlap } from '@/components/jobs/shifts'
+import { parseCoords } from '@/components/jobs/coords'
 
 type Result = { ok: true; jobId: string; notified: number; notReached: string[]; moved: string[] } | { ok: false; error: string }
 
@@ -19,6 +20,8 @@ function problemsIn(i: JobInput): string | null {
   if (!i.client_name.trim()) return 'Enter the client.'
   if (!SCOPES.some((s) => s.value === i.scope)) return 'Pick the scope of work.'
   if (!i.address.trim()) return 'Enter the address.'
+  if (parseCoords(i.address)) return 'Type the real address of the pinned spot (not coordinates), so the crew can read it on the phone.'
+  if (i.helper_names.some((n) => n.trim().length < 2) || i.helper_names.length > 10) return 'Check the helper names (up to 10).'
   if (!Number.isFinite(i.site_lat) || !Number.isFinite(i.site_lon)) return 'Put the pin on the map.'
   if (!i.start_date || !i.end_date) return 'Pick the dates.'
   if (i.end_date < i.start_date) return 'The last day is before the first day.'
@@ -112,6 +115,7 @@ export async function saveJob(input: JobInput, jobId?: string): Promise<Result> 
     site_lat: input.site_lat, site_lon: input.site_lon, site_radius_m: Math.round(input.site_radius_m),
     start_date: input.start_date, end_date: input.end_date, start_time: input.start_time, end_time: input.end_time,
     work_type: input.work_type, report_to: input.report_to, hq_office_id: input.report_to === 'hq' ? input.hq_office_id : null,
+    helper_names: [...new Set(input.helper_names.map((n) => n.trim()).filter(Boolean))],
     is_vip: input.is_vip, vip_note: null, // saving a job is the Coordinator dealing with it: the VIP note goes
     updated_at: new Date().toISOString(),
   }
@@ -128,6 +132,14 @@ export async function saveJob(input: JobInput, jobId?: string): Promise<Result> 
     if (error || !data) return { ok: false, error: "Couldn't save the job. Try again." }
     id = data.id
   }
+
+  // Remember the site and helper names for the form's lists (30 days from last use; the database deletes older ones)
+  const used = new Date().toISOString()
+  await supabase.from('saved_entries').upsert([
+    { kind: 'site', key: `${row.client_name}|${row.address}`.toLowerCase(), name: row.client_name, address: row.address,
+      site_lat: row.site_lat, site_lon: row.site_lon, last_used_at: used, created_by: userId },
+    ...row.helper_names.map((n) => ({ kind: 'helper', key: n.toLowerCase(), name: n, last_used_at: used, created_by: userId })),
+  ], { onConflict: 'kind,key' }) // a failure only means the lists miss this one; the job is saved
 
   // People: the wanted list vs. who is on the job now. One row per person; the driver is whoever has the vehicle.
   const crew = input.crew_ids.filter((p) => p !== input.lead_id)

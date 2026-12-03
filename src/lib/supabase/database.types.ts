@@ -839,6 +839,7 @@ export type Database = {
       jobs: {
         Row: {
           address: string
+          helper_names: string[]
           cancel_reason: string | null
           client_name: string
           created_at: string
@@ -866,6 +867,7 @@ export type Database = {
         }
         Insert: {
           address: string
+          helper_names?: string[]
           cancel_reason?: string | null
           client_name: string
           created_at?: string
@@ -893,6 +895,7 @@ export type Database = {
         }
         Update: {
           address?: string
+          helper_names?: string[]
           cancel_reason?: string | null
           client_name?: string
           created_at?: string
@@ -1559,6 +1562,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      saved_entries: {
+        Row: {
+          address: string | null
+          created_by: string | null
+          id: string
+          key: string
+          kind: string
+          last_used_at: string
+          name: string
+          site_lat: number | null
+          site_lon: number | null
+        }
+        Insert: {
+          address?: string | null
+          created_by?: string | null
+          id?: string
+          key: string
+          kind: string
+          last_used_at?: string
+          name: string
+          site_lat?: number | null
+          site_lon?: number | null
+        }
+        Update: {
+          address?: string | null
+          created_by?: string | null
+          id?: string
+          key?: string
+          kind?: string
+          last_used_at?: string
+          name?: string
+          site_lat?: number | null
+          site_lon?: number | null
+        }
+        Relationships: []
       }
       schedule_casual_helpers: {
         Row: {

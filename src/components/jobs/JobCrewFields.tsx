@@ -1,13 +1,18 @@
-// JobCrewFields: the "who" part of the job form: the lead (a technician), crew and helpers, the driver with
-// a vehicle, and helpers (hired per job, no app). The driver can also be the lead or on the crew.
+// JobCrewFields: the "who" part of the job form: the lead (a technician), crew, the driver with a vehicle, and
+// helpers. Helpers don't use the app (no time-in), so they're typed names, kept in the job's history; names used
+// in the last 30 days are offered (the panel, 3 Dec 2026). The driver can also be the lead or on the crew.
 'use client'
 
-import { X } from 'lucide-react'
-import { Field, SearchSelect, Select } from '@/components/ui'
-import type { Person, TempWorker, Vehicle } from './jobTypes'
+import { useState } from 'react'
+import { Plus, X } from 'lucide-react'
+import { Button, Field, Input, SearchSelect, Select } from '@/components/ui'
+import type { JobMember, Person, Vehicle } from './jobTypes'
 
-export type CrewValue = { lead_id: string; crew_ids: string[]; helper_ids: string[]; driver_id: string | null; vehicle_id: string | null; temp_worker_ids: string[] }
-type Props = { value: CrewValue; onChange: (patch: Partial<CrewValue>) => void; people: Person[]; temps: TempWorker[]; vehicles: Vehicle[]; needsDriver: boolean }
+export type CrewValue = { lead_id: string; crew_ids: string[]; helper_ids: string[]; driver_id: string | null; vehicle_id: string | null; temp_worker_ids: string[]; helper_names: string[] }
+type Props = {
+  value: CrewValue; onChange: (patch: Partial<CrewValue>) => void; people: Person[]; vehicles: Vehicle[]; needsDriver: boolean
+  savedHelpers: string[]; legacyTemps: JobMember[] // temporary workers on an older job (no new ones)
+}
 
 const level = (p: Person) => (p.role === 'helper' ? 'Helper' : p.technician_level === 'senior' ? 'Senior technician' : 'Technician')
 
@@ -27,9 +32,15 @@ function Chips({ ids, nameOf, onRemove }: { ids: string[]; nameOf: (id: string) 
   )
 }
 
-export function JobCrewFields({ value, onChange, people, temps, vehicles, needsDriver }: Props) {
+export function JobCrewFields({ value, onChange, people, vehicles, needsDriver, savedHelpers, legacyTemps }: Props) {
+  const [helper, setHelper] = useState('')
+  const addHelper = () => {
+    const n = helper.trim().replace(/\s+/g, ' ')
+    if (n.length >= 2 && !value.helper_names.some((x) => x.toLowerCase() === n.toLowerCase())) onChange({ helper_names: [...value.helper_names, n] })
+    setHelper('')
+  }
   const taken = new Set([value.lead_id, ...value.crew_ids, ...value.helper_ids].filter(Boolean) as string[])
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.full_name ?? temps.find((t) => t.id === id)?.full_name ?? 'Unknown'
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.full_name ?? legacyTemps.find((t) => t.temp_worker_id === id)?.name ?? 'Unknown'
   const free = (filter: (p: Person) => boolean) => people.filter((p) => filter(p) && !taken.has(p.id)).map((p) => ({ value: p.id, label: p.full_name, hint: level(p) }))
   const usable = vehicles.filter((v) => v.status === 'active')
   // Driver: anyone; someone already on this job (lead / crew) can also drive
@@ -64,10 +75,14 @@ export function JobCrewFields({ value, onChange, people, temps, vehicles, needsD
         </Field>
       </div>
 
-      <Field label="Helpers (no app)" htmlFor="job-temps">
-        <SearchSelect id="job-temps" value="" onChange={(id) => id && onChange({ temp_worker_ids: [...value.temp_worker_ids, id] })}
-          options={temps.filter((t) => !value.temp_worker_ids.includes(t.id)).map((t) => ({ value: t.id, label: t.full_name, hint: t.contact_number ?? undefined }))}
-          placeholder="Add a helper" emptyText="None left" />
+      <Field label="Helpers" htmlFor="job-helper" hint="Type a name and press Enter. Names you used in the last 30 days show as you type.">
+        <div className="flex gap-2">
+          <Input id="job-helper" list="saved-helpers" value={helper} placeholder="Helper's name" autoComplete="off"
+            onChange={(e) => setHelper(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addHelper() } }} />
+          <Button variant="secondary" icon={Plus} onClick={addHelper} disabled={helper.trim().length < 2}>Add</Button>
+        </div>
+        <datalist id="saved-helpers">{savedHelpers.filter((n) => !value.helper_names.includes(n)).map((n) => <option key={n} value={n} />)}</datalist>
+        <Chips ids={value.helper_names} nameOf={(n) => n} onRemove={(n) => onChange({ helper_names: value.helper_names.filter((x) => x !== n) })} />
         <Chips ids={value.temp_worker_ids} nameOf={nameOf} onRemove={(id) => onChange({ temp_worker_ids: value.temp_worker_ids.filter((x) => x !== id) })} />
       </Field>
     </div>
