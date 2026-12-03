@@ -171,7 +171,7 @@ export async function saveJob(input: JobInput, jobId?: string): Promise<Result> 
   // History and pushes
   const moved = !!before && (before.start_date !== input.start_date || before.end_date !== input.end_date
     || before.start_time.slice(0, 5) !== input.start_time || before.end_time.slice(0, 5) !== input.end_time)
-  const events = [] as { job_id: string; kind: string; by_id: string; reason: string | null; details: Json }[]
+  const events = [] as { job_id: string; kind: string; by_id: string; reason: string | null; details: NonNullable<Json> }[]
   if (!jobId) events.push({ job_id: id!, kind: 'created', by_id: userId, reason: null, details: {} })
   if (moved) events.push({ job_id: id!, kind: 'moved', by_id: userId, reason: input.change_reason.trim(), details: { before, after: { start_date: input.start_date, end_date: input.end_date, start_time: input.start_time, end_time: input.end_time } } })
   if (jobId && (removed.length || added.length)) events.push({ job_id: id!, kind: 'crew_changed', by_id: userId, reason: input.change_reason.trim(), details: { added: added.length, removed: removed.length } })
