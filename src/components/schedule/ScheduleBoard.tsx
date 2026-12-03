@@ -46,7 +46,7 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   // Load the month around the day shown (and its whole week), plus about 6 months back for the List tab
   const month = date.slice(0, 7)
   const from = [addDays(`${month}-01`, -7), weekStart(date), addDays(today, -186)].sort()[0] // ~6 months back: the List tab's month filter
-  const to = [addDays(`${month}-01`, 45), addDays(weekStart(date), 6)].sort()[1]
+  const to = [addDays(`${month}-01`, 45), addDays(weekStart(date), 6), addDays(today, 31)].sort()[2] // "Needs you" always looks 30 days ahead of today
   const load = useCallback(async () => {
     try {
       const [j, o, x, h] = await Promise.all([loadJobs(supabase, from), loadFormOptions(supabase), loadLeaveAndDays(supabase, from, to), loadHolidays(supabase)])

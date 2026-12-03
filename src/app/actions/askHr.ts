@@ -8,6 +8,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { logActivity } from './activity'
 
 const ymd = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d)
+const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400000).toISOString().slice(0, 10)
 
 /** Marks that person's leave waiting for HR on those days as "the Coordinator is waiting". */
 export async function askHrAboutLeave(personId: string, from: string, to: string): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -17,7 +18,8 @@ export async function askHrAboutLeave(personId: string, from: string, to: string
 
   const { data, error } = await supabaseAdmin.from('leaves')
     .update({ coordinator_asked_at: new Date().toISOString(), coordinator_asked_by: userId, coordinator_asked_for: from })
-    .eq('technician_id', personId).eq('status', 'pending').lte('start_date', to).gte('end_date', from)
+    // up to the day after: a night shift counts for the next day, which is where the save check found the leave
+    .eq('technician_id', personId).eq('status', 'pending').lte('start_date', nextDay(to)).gte('end_date', from)
     .select('id')
   if (error) return { ok: false, error: error.message }
   if (!data?.length) return { ok: false, error: 'HR already decided that leave. Check the crew again.' }

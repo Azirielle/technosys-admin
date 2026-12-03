@@ -26,6 +26,9 @@ export function JobSiteFields({ value, onChange, pinned, saved }: Props) {
   const [found, setFound] = useState<Found[]>([])
   const [spot, setSpot] = useState<string | null>(null) // the coordinates the pin came from; the box then wants the real address
   const [list, setList] = useState(false) // the saved sites list
+  // An older job saved with coordinates as its address opens asking for the real address, with the pin where it was
+  const oldCoords = !spot && parseCoords(value.address) ? value.address.trim() : null
+  const shownSpot = spot ?? oldCoords
   const pinAt = (text: string, c: [number, number]) => { setFound([]); setSpot(text.trim()); onChange({ address: '', site_lat: c[0], site_lon: c[1] }) }
   const [big, setBig] = useState(false) // the large map window
   const map = (
@@ -34,8 +37,9 @@ export function JobSiteFields({ value, onChange, pinned, saved }: Props) {
   )
 
   async function search(q: string) {
+    if (oldCoords) setSpot(oldCoords) // keep the chip once they start typing the real address
     onChange({ address: q })
-    if (spot || q.trim().length < 3 || parseCoords(q)) return setFound([]) // coordinates aren't searched (Enter pins them); nor the real address of a pinned spot
+    if (spot || oldCoords || q.trim().length < 3 || parseCoords(q)) return setFound([]) // coordinates aren't searched (Enter pins them); nor the real address of a pinned spot
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`)
       const data = await res.json()
@@ -56,22 +60,22 @@ export function JobSiteFields({ value, onChange, pinned, saved }: Props) {
         </Field>
       </div>
 
-      {spot && (
+      {shownSpot && (
         <p className="-mb-2 flex items-center gap-2 text-small text-ink-2">
           <span className="flex items-center gap-1.5 rounded-pill bg-info-soft py-1 pr-1 pl-3 font-medium text-info">
-            <Crosshair className="size-3.5" aria-hidden />Pinned at {spot}
-            <button type="button" onClick={() => setSpot(null)} aria-label="Search an address instead" className="cursor-pointer rounded-pill p-1 hover:bg-surface"><X className="size-3.5" aria-hidden /></button>
+            <Crosshair className="size-3.5" aria-hidden />Pinned at {shownSpot}
+            <button type="button" onClick={() => { setSpot(null); if (oldCoords) onChange({ address: '' }) }} aria-label="Search an address instead" className="cursor-pointer rounded-pill p-1 hover:bg-surface"><X className="size-3.5" aria-hidden /></button>
           </span>
         </p>
       )}
-      <Field label={spot ? "What's the real address of this spot?" : 'Address'} htmlFor="job-address" required
-        hint={spot ? 'The crew sees this on their phone instead of the coordinates. The pin stays where the coordinates put it.'
+      <Field label={shownSpot ? "What's the real address of this spot?" : 'Address'} htmlFor="job-address" required
+        hint={shownSpot ? 'The crew sees this on their phone instead of the coordinates. The pin stays where the coordinates put it.'
           : "Can't find it? Type the full address, search a nearby landmark or barangay to move the map, then click the exact spot. Or paste coordinates (14.3439, 121.0617 · 14.334444° N, 121.029167° E · 14°20′04″N 121°01′45″E) and the pin moves; typed ones move it when you press Enter."}>
         <div className="relative flex gap-2">
           {saved.length > 0 && (
             <Button variant="secondary" icon={ChevronDown} aria-expanded={list} onClick={() => { setFound([]); setList(!list) }} title="Sites used in the last 30 days">Saved</Button>
           )}
-          <Input id="job-address" icon={spot ? MapPin : Search} value={value.address} onChange={(e) => search(e.target.value)}
+          <Input id="job-address" icon={shownSpot ? MapPin : Search} value={oldCoords ? '' : value.address} onChange={(e) => search(e.target.value)}
             // Pasted coordinates (e.g. from Google Maps) move the pin; only on paste, so typing is never affected
             onPaste={(e) => {
               const text = e.clipboardData.getData('text')
@@ -91,7 +95,7 @@ export function JobSiteFields({ value, onChange, pinned, saved }: Props) {
                 }
               }
             }}
-            placeholder={spot ? 'Blk 5 Lot 2, Pacita Complex, San Pedro, Laguna' : 'Search an address or building'} autoComplete="off" />
+            placeholder={shownSpot ? 'Blk 5 Lot 2, Pacita Complex, San Pedro, Laguna' : 'Search an address or building'} autoComplete="off" />
           {list && (
             <ul className="absolute top-full right-0 left-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-control bg-surface p-1 shadow-raised">
               {saved.map((s) => (

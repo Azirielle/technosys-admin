@@ -4,13 +4,13 @@
 // (the panel, 3 Dec 2026). Red first. HR's read-only view shows only "Call" and "Open job".
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Copy, Phone } from 'lucide-react'
 import { cx, useToast } from '@/components/ui'
 import type { Job } from '@/components/jobs/jobTypes'
 import type { Sched } from './scheduleMath'
-import { openNeeds, type DatedNeed, type NeedAction } from './scheduleStatus'
+import { NEEDS_YOU_EVENT, openNeeds, type DatedNeed, type NeedAction } from './scheduleStatus'
 import { PanelSection } from './PanelSection'
 
 type Props = { S: Sched; today: string; now: number; readOnly: boolean; onOpenJob: (job: Job) => void; onEditJob: (job: Job) => void; onPickDay: (d: string) => void }
@@ -25,6 +25,7 @@ export function NeedsYou({ S, today, now, readOnly, onOpenJob, onEditJob, onPick
   const [allPast, setAllPast] = useState(false)
   const groups = openNeeds(S, today, now)
   const all = [...groups.today, ...groups.upcoming, ...groups.past]
+  useEffect(() => { window.dispatchEvent(new CustomEvent(NEEDS_YOU_EVENT, { detail: all.length })) }, [all.length])
   if (!all.length) return null
 
   function action(a: NeedAction, i: number) {

@@ -106,6 +106,8 @@ export function needsOf(S: Sched, date: string, today: string, now: number): Nee
  * its cause is fixed. Past days only keep what can still be fixed (a job never marked done or cancelled); what can't
  * (didn't time in, late) is already in the DTR, so it closes when the day ends.
  */
+/** NeedsYou tells the menu (AdminDock) how many open items there are, so the menu's dot needn't load them again. */
+export const NEEDS_YOU_EVENT = 'needs-you-count'
 export type DatedNeed = Need & { date: string }
 export function openNeeds(S: Sched, today: string, now: number): { today: DatedNeed[]; upcoming: DatedNeed[]; past: DatedNeed[] } {
   const seen = new Set<string>()

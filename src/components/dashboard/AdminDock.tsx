@@ -38,7 +38,7 @@ import { loadFormOptions, loadJobs } from '@/components/jobs/jobsData'
 import { manilaToday } from '@/components/jobs/jobTypes'
 import { loadHolidays, loadLeaveAndDays, watchSchedule } from '@/components/schedule/scheduleData'
 import { addDays, manilaNowMinutes, type Sched } from '@/components/schedule/scheduleMath'
-import { openNeeds } from '@/components/schedule/scheduleStatus'
+import { NEEDS_YOU_EVENT, openNeeds } from '@/components/schedule/scheduleStatus'
 import {
   getSystemOverrides,
   fetchRemoteOverrides,
@@ -302,9 +302,17 @@ export function AdminDock({
     }
   }, [role, pathname])
 
-  // Red dot on Coordinator's Scheduling nav item while "Needs you" has open items; refreshed on page change and schedule updates.
+  // Red dot on Coordinator's Scheduling nav item while "Needs you" has open items. On the Scheduling page it takes the
+  // count the page already worked out (NeedsYou sends it); elsewhere it loads once, then follows schedule changes.
+  const onScheduling = pathname?.startsWith('/coordinator/jobs') ?? false
   useEffect(() => {
     if (role !== 'coordinator') return
+    const show = (open: boolean) => setDots(open ? { '/coordinator/jobs': 'Scheduling problems waiting for you' } : {})
+    if (onScheduling) {
+      const onCount = (e: Event) => show((e as CustomEvent<number>).detail > 0)
+      window.addEventListener(NEEDS_YOU_EVENT, onCount)
+      return () => window.removeEventListener(NEEDS_YOU_EVENT, onCount)
+    }
     const supabase = createClient()
     let alive = true
     const reload = async () => {
@@ -326,10 +334,7 @@ export function AdminDock({
           holidays,
         }
         const { today: todayNeeds, upcoming, past } = openNeeds(S, today, manilaNowMinutes())
-        const hasOpen = todayNeeds.length + upcoming.length + past.length > 0
-        if (alive) {
-          setDots(hasOpen ? { '/coordinator/jobs': 'Scheduling problems waiting for you' } : {})
-        }
+        if (alive) show(todayNeeds.length + upcoming.length + past.length > 0)
       } catch {
         // No dots is better than a broken menu
       }
@@ -340,7 +345,7 @@ export function AdminDock({
       alive = false
       unwatch()
     }
-  }, [role, pathname])
+  }, [role, onScheduling])
 
   const isDark = mounted && resolvedTheme === 'dark'
 
