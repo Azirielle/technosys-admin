@@ -1,7 +1,7 @@
 // ActivityBoard: the CEO's Activity history — who did what and when, straight from the activity log.
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Download, History, RefreshCw, Search } from 'lucide-react'
 import { getActivityLogs, type ActivityLog } from '@/app/actions/activity'
 import { formatDay, formatTime } from '@/lib/format'
@@ -70,9 +70,12 @@ export function ActivityBoard() {
   const [tableRef, perPage] = useFitRows() // as many rows as fit on the screen: pages, no scroll
   const [month, setMonth] = useState(thisMonth) // C22: one month at a time
   const [open, setOpen] = useState<ActivityLog | null>(null)
+  const shownMonth = useRef(month)
+  shownMonth.current = month
 
   const load = useCallback(async () => {
     const res = await getActivityLogs('all', 1, LOAD, month)
+    if (shownMonth.current !== month) return // another month was picked while this one loaded (CEO ID-122)
     if (res.error) toast.error(`Couldn't load activity: ${res.error}`)
     setLogs(res.logs ?? [])
     setLoading(false)
@@ -117,9 +120,9 @@ export function ActivityBoard() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1" role="group" aria-label="Month">
-          <IconButton icon={ChevronLeft} label="Previous month" size="sm" onClick={() => { setMonth((m) => shiftMonth(m, -1)); setPage(1) }} />
+          <IconButton icon={ChevronLeft} label="Previous month" size="sm" onClick={() => { setMonth((m) => shiftMonth(m, -1)); setPage(1); setLoading(true) }} />
           <span className="min-w-32 text-center text-small font-medium text-ink">{monthName(month)}</span>
-          <IconButton icon={ChevronRight} label="Next month" size="sm" disabled={month >= thisMonth()} onClick={() => { setMonth((m) => shiftMonth(m, 1)); setPage(1) }} />
+          <IconButton icon={ChevronRight} label="Next month" size="sm" disabled={month >= thisMonth()} onClick={() => { setMonth((m) => shiftMonth(m, 1)); setPage(1); setLoading(true) }} />
         </div>
         <Tabs
           label="Area"
