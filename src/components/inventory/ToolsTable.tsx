@@ -71,7 +71,7 @@ export function ToolsTable({
     return (
       <EmptyState
         icon={Package}
-        title={filtered ? 'No tools match' : 'No tools yet'}
+        title={filtered ? 'Nothing here' : 'No tools yet'}
         description={filtered ? 'Try another search or category.' : 'Add the tools in the warehouse so you can lend them to crews.'}
       />
     )

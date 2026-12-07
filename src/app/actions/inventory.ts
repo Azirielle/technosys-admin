@@ -162,8 +162,14 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
         finalImageUrl = publicUrl
       }
 
+      // A typed maker's serial (not the generated TC-EQP-#### default) becomes the first unit's tag
+      const makerSerial = serial_number && !/^TC-EQP-\d{4}$/.test(serial_number) ? serial_number : null
+      if (makerSerial) {
+        const { data: taken } = await supabaseAdmin.from('tool_units').select('id').eq('tag', makerSerial).limit(1)
+        if (taken?.length) return { error: `The tag ${makerSerial} is already on another tool.` }
+      }
       // Insert new tool
-      const { error } = await supabaseAdmin
+      const { data: made, error } = await supabaseAdmin
         .from('tools')
         .insert({
           name,
@@ -177,8 +183,14 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
           min_stock,
           image_url: finalImageUrl
         })
-      
+        .select('id')
+        .single()
+
       dbError = error
+      if (!error && made && makerSerial) {
+        const { data: first } = await supabaseAdmin.from('tool_units').select('id').eq('tool_id', made.id).order('tag').limit(1)
+        if (first?.length) await supabaseAdmin.from('tool_units').update({ tag: makerSerial }).eq('id', first[0].id)
+      }
     }
 
     if (dbError) throw dbError
