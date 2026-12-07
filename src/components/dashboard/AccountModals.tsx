@@ -60,7 +60,7 @@ export function AccountModals({ open, onClose, name, title }: { open: boolean; o
     if (!currentPassword) return setPasswordError('Type your current password.')
     const problem = passwordProblem(newPassword)
     if (problem) return setPasswordError(problem)
-    if (newPassword !== confirmPassword) return setPasswordError("The two passwords don't match.")
+    if (newPassword !== confirmPassword) return setPasswordError('New password and confirmation password do not match.') // same words as the server
     setSaving(true)
     try {
       const form = new FormData()
@@ -100,7 +100,7 @@ export function AccountModals({ open, onClose, name, title }: { open: boolean; o
       </Modal>
 
       <Modal isOpen={shown === 'password'} onClose={closeAll} title="Change password" subtitle={PASSWORD_RULE} icon={KeyRound}>
-        <form onSubmit={savePassword} className="flex flex-col gap-stack">
+        <form onSubmit={savePassword} noValidate className="flex flex-col gap-stack">
           {passwordError && (
             <p role="alert" className="flex items-center gap-2 rounded-control bg-danger-soft p-3 text-small text-danger">
               <AlertTriangle className="size-4 shrink-0" aria-hidden />
