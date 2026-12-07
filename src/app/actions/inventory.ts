@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import { logActivity } from "./activity"
 import { verifyRoleAccess } from "@/lib/permissions"
+import { MAX_TOOL_UNITS, toolPhotoProblem } from "@/components/inventory/types"
 
 /** Office staff only. write = lending, returns and tool edits. */
 async function canUseInventory(write = false) {
@@ -57,6 +58,13 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
     if (!Number.isInteger(total_stock) || total_stock < 0) {
       return { error: "Total owned must be a whole number, 0 or more." }
     }
+    // Each unit gets its own tag row, so a typo like 100000 would make 100,000 rows
+    if (total_stock > MAX_TOOL_UNITS) return { error: `Total owned can be up to ${MAX_TOOL_UNITS.toLocaleString('en-PH')}.` }
+    const photoProblem = toolPhotoProblem(imageFile)
+    if (photoProblem) return { error: photoProblem }
+
+    const { data: sameName } = await supabaseAdmin.from('tools').select('id').ilike('name', name.replace(/[\\%_]/g, '\\$&')).neq('id', id || '00000000-0000-0000-0000-000000000000').limit(1)
+    if (sameName?.length) return { error: 'A tool with this name is already in the list.' }
 
     // In the warehouse = total owned minus what's lent out now (never typed in, so it can't drift)
     let lentOut = 0
