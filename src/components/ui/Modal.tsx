@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import type { Tone } from './Badge'
 import { IconButton } from './Button'
 import { cx } from './cx'
-import { useOverlay } from './useOverlay'
+import { backdropClose, useOverlay } from './useOverlay'
 
 const WIDTH = {
   sm: 'max-w-sm',
@@ -77,9 +77,7 @@ export function Modal({
   return createPortal(
     <div
       className={cx('fixed inset-0 flex items-center justify-center bg-scrim p-4 backdrop-blur-[2px] animate-in fade-in duration-150 sm:p-6', zIndex)}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
+      {...backdropClose(onClose)}
     >
       <div
         role="dialog"

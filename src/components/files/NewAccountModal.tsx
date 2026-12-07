@@ -62,7 +62,24 @@ export function NewAccountModal({
             <Select id="new-status" value={form.employment_status} onChange={(e) => set('employment_status', e.target.value)} options={EMPLOYMENT_STATUS} />
           </Field>
           <Field label="Mobile number" htmlFor="new-phone" hint="11 digits starting with 09." error={phoneError}>
-            <Input id="new-phone" inputMode="numeric" maxLength={11} value={form.contact_number} onChange={(e) => set('contact_number', e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="09171234567" invalid={!!phoneError} />
+            <Input
+              id="new-phone"
+              inputMode="numeric"
+              maxLength={11}
+              value={form.contact_number}
+              onChange={(e) => set('contact_number', e.target.value.replace(/\D/g, '').slice(0, 11))}
+              onPaste={(e) => {
+                // Convert pasted +63 numbers to 09xxxxxxxxx before the 11-digit limit truncates them; typing stays untouched.
+                const pasted = e.clipboardData.getData('text').trim()
+                const digits = pasted.replace(/\D/g, '')
+                if ((/^\+\s*63/.test(pasted) && digits.startsWith('63')) || /^639\d{9}$/.test(digits)) {
+                  e.preventDefault()
+                  set('contact_number', digits.replace(/^630?/, '0').slice(0, 11))
+                }
+              }}
+              placeholder="09171234567"
+              invalid={!!phoneError}
+            />
           </Field>
           <Field label="Hire date" htmlFor="new-hired">
             <Input id="new-hired" type="date" value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} />

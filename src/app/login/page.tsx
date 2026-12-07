@@ -4,9 +4,11 @@ import { AlertCircle } from 'lucide-react'
 import { LoginForm } from '@/components/auth/LoginForm'
 import { LoginPolicyModal } from '@/components/auth/LoginPolicyModal'
 import { LoginShowcase } from '@/components/auth/LoginShowcase'
+import { getLoginMessage } from './messages'
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
   const { message } = await searchParams
+  const alertMessage = getLoginMessage(message)
 
   return (
     <div className="grid min-h-screen grid-cols-1 gap-4 bg-glow p-4 lg:grid-cols-2">
@@ -19,10 +21,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <h1 className="text-title font-semibold text-ink">Sign in to TechnoSys</h1>
           <p className="mt-1 mb-8 text-small text-ink-2">For Technocycle office staff: CEO, HR and Service Dept.</p>
 
-          {message && (
+          {alertMessage && (
             <p role="alert" className="mb-5 flex items-start gap-2 rounded-control bg-danger-soft p-3 text-small text-danger">
               <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {message}
+              {alertMessage}
             </p>
           )}
 

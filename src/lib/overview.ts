@@ -29,7 +29,9 @@ export interface Overview {
   toolsOut: { id: string; tool: string; name: string; qty: number; since: string }[]
   outOfStock: string[]
   incomplete201: number
+  /** This month's newest actions (Manila time), and how many there are: the same month Activity History opens on */
   recentActivity: { id: string; text: string; who: string; at: string }[]
+  activityThisMonth: number
 }
 
 /**
@@ -79,9 +81,10 @@ export async function getOverview(): Promise<Overview> {
     supabase.from('tools').select('name, available_stock, status').eq('status', 'active'),
     supabase
       .from('activity_logs')
-      .select('id, description, created_at, actor:profiles(full_name)')
+      .select('id, description, created_at, actor:profiles(full_name)', { count: 'exact' })
+      .gte('created_at', `${today.ymd.slice(0, 7)}-01T00:00:00+08:00`) // this month, like Activity History opens on
       .order('created_at', { ascending: false })
-      .limit(6),
+      .limit(3),
   ])
 
   const people = staff.data || []
@@ -100,7 +103,7 @@ export async function getOverview(): Promise<Overview> {
     date: today.ymd,
     fieldStaff: people.length,
     timedIn: openLogs.map((l) => ({ id: l.id, name: name(l.person_id), since: l.time_in as string, flagged: flagged(l) })),
-    onLeaveToday: (leavesToday.data || []).map((l) => ({ id: l.id, name: name(l.technician_id), type: l.leave_type })),
+    onLeaveToday: (leavesToday.data || []).filter((l) => nameOf.has(l.technician_id)).map((l) => ({ id: l.id, name: name(l.technician_id), type: l.leave_type })),
     flaggedPunchesToday: (logs.data || []).filter(flagged).length,
     flaggedToday: (logs.data || []).filter(flagged).map((l) => ({
       id: l.id, name: name(l.person_id), why: l.is_mocked ? 'Fake GPS' : 'Selfie, outside the place', at: l.time_in as string,
@@ -143,6 +146,7 @@ export async function getOverview(): Promise<Overview> {
     })),
     outOfStock: (tools.data || []).filter((t) => (t.available_stock ?? 0) <= 0).map((t) => t.name),
     incomplete201: people.filter((p) => REQUIRED_201.some((k) => !p[k])).length,
+    activityThisMonth: activity.count || 0,
     recentActivity: (activity.data || []).map((a) => ({
       id: a.id,
       text: a.description,

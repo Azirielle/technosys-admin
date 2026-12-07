@@ -4,13 +4,19 @@ import { ArrowRight } from 'lucide-react'
 import { Children, type ReactNode } from 'react'
 import { Card, CardHeader } from './Card'
 import { cx } from './cx'
+import { ListPages } from './ListPages'
+
+const LINK = 'inline-flex cursor-pointer items-center gap-1 rounded-pill text-small font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-focus'
 
 export function ListCard({
   title,
   count,
   href,
+  onOpen,
   linkLabel = 'Open',
   empty,
+  pageSize,
+  itemName = 'items',
   className,
   children,
 }: {
@@ -18,9 +24,15 @@ export function ListCard({
   count?: number
   /** Page where you act on these rows. Shows an "Open →" link. */
   href?: string
+  /** Instead of href: show the whole list on this page (a Drawer). Shows a "See all →"-style button. */
+  onOpen?: () => void
   linkLabel?: string
   /** Sentence shown when there are no rows. */
   empty: string
+  /** Show this many rows at a time with page buttons, when the card lists everyone (no long scroll). */
+  pageSize?: number
+  /** What the pager counts: "Showing 1 to 3 of 9 people". */
+  itemName?: string
   className?: string
   children?: ReactNode
 }) {
@@ -32,17 +44,23 @@ export function ListCard({
         title={title}
         count={count}
         action={
-          href && (
+          onOpen ? (
+            <button type="button" onClick={onOpen} className={LINK}>
+              {linkLabel} <ArrowRight className="size-3.5" aria-hidden />
+            </button>
+          ) : href && (
             <Link
               href={href}
-              className="inline-flex items-center gap-1 rounded-pill text-small font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+              className={LINK}
             >
               {linkLabel} <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           )
         }
       />
-      {hasRows ? (
+      {hasRows && pageSize ? (
+        <ListPages pageSize={pageSize} itemName={itemName}>{children}</ListPages>
+      ) : hasRows ? (
         <ul className="divide-y divide-line border-t border-line pb-1">{children}</ul>
       ) : (
         <p className="flex flex-1 items-center justify-center px-card pb-card text-center text-small text-ink-3">{empty}</p>

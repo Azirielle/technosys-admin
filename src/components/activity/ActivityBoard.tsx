@@ -2,7 +2,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, History, RefreshCw, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, History, RefreshCw, Search } from 'lucide-react'
 import { getActivityLogs, type ActivityLog } from '@/app/actions/activity'
 import { formatDay, formatTime } from '@/lib/format'
 import {
@@ -39,6 +39,24 @@ const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleD
 
 function when(iso: string) {
   return `${formatDay(iso)}, ${formatTime(iso)}`
+}
+
+/** The actions shown (this month, area and search) as an Excel file. */
+async function exportActivityExcel(month: string, logs: ActivityLog[]) {
+  const XLSX = await import('xlsx')
+  const rows = [
+    ['Technocycle activity history'],
+    ['Month', monthName(month)],
+    ['Generated', new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })],
+    [],
+    ['When', 'Who', 'Role', 'What happened', 'Area', 'Temporary access'],
+    ...logs.map((l) => [when(l.created_at), l.performed_by_name || 'Staff', roleName(l.performed_by_role), l.description || l.action, areaLabel(l.category), l.is_override ? 'Yes' : '']),
+  ]
+  const sheet = XLSX.utils.aoa_to_sheet(rows)
+  sheet['!cols'] = [{ wch: 22 }, { wch: 24 }, { wch: 14 }, { wch: 70 }, { wch: 18 }, { wch: 16 }]
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Activity')
+  XLSX.writeFile(book, `technocycle_activity_${month}.xlsx`)
 }
 
 export function ActivityBoard() {
@@ -78,6 +96,10 @@ export function ActivityBoard() {
         title="Activity history"
         subtitle="Everything office staff did in the admin, newest first, one month at a time."
         actions={
+          <div className="flex items-center gap-2">
+          <Button icon={Download} disabled={loading || shown.length === 0} onClick={() => exportActivityExcel(month, shown)}>
+            Export Excel
+          </Button>
           <Button
             icon={RefreshCw}
             loading={refreshing}
@@ -89,6 +111,7 @@ export function ActivityBoard() {
           >
             Refresh
           </Button>
+          </div>
         }
       />
 

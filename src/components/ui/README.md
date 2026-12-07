@@ -45,7 +45,7 @@ To change the look (for example, the warm "Sand" palette), edit only `tokens.css
 | `StatusDot` | A quieter status in busy tables ("Timed in") | |
 | `NotifyDot` | A small red dot on a nav item or field that still needs action. Wrap the icon: `<NotifyDot show={waiting > 0} label="Leaves waiting for you">…</NotifyDot>`, or put it alone inside a `relative` element. ON while work is waiting, OFF when it is done; read-only things (announcements) are done once opened | Leave it on after the work is done, or use it for counts (use a `Badge` or `Tabs` count) |
 | `Card`, `CardHeader` | Any white block on a page. `padded={false}` when a list or table touches the edges | Nest cards inside cards |
-| `ListCard`, `ListRow` | A short list with a title and "Open →" link (overview pages) | Use it for long lists; use a table |
+| `ListCard`, `ListRow` | A short list with a title and "Open →" link (overview pages). Show 3 rows; when the card must list everyone, pass `pageSize={3}` for back/next instead of a long card | Use it for long lists; use a table |
 | `StatTile`, `StatRow` | One big number with a label; `href` makes it a link to where you act on it | Show more than 4 in a row |
 | `TableContainer` … `TableCell` | Every table. `numeric` right-aligns numbers, `mono` for IDs, `TableEmptyState` when empty, `Pagination` under it | Use a plain `<table>` or a grid of cards for records |
 | `useFitRows` | The page size of every paged table: `const [tableRef, perPage] = useFitRows()` and `<TableContainer ref={tableRef}>`. It shows as many rows as fit on the screen, so tables page instead of scrolling | A fixed page size with a scroll inside the table |

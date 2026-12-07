@@ -98,7 +98,7 @@ export function AccessBoard() {
 
       <TableContainer>
         {!loading && grants.length === 0 ? (
-          <EmptyState icon={KeyRound} title="No temporary access" description="HR and Service Dept can only open their own pages." action={<Button icon={Plus} onClick={() => setGiving(true)}>Give access</Button>} />
+          <EmptyState icon={KeyRound} title="No temporary access" description="HR and Service Dept can only open their own pages. Use Give access above to open one for a while." />
         ) : (
           <Table>
             <TableHead>

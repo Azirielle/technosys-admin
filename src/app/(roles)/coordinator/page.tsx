@@ -2,7 +2,7 @@
 import { Briefcase, MapPin, Wrench, PackageX } from 'lucide-react'
 import { getOverview } from '@/lib/overview'
 import { OfficeAnnouncements } from '@/components/announcements/OfficeAnnouncements'
-import { Page, PageHeader, StatRow, StatTile, ListCard, ListRow, Badge, Avatar } from '@/components/ui'
+import { Page, PageHeader, StatRow, StatTile, ListCard, ListRow, Badge } from '@/components/ui'
 import { formatTime, formatAgo, formatLongDate } from '@/lib/format'
 import { JOB_STATUS } from '@/lib/labels'
 
@@ -23,7 +23,7 @@ export default async function CoordinatorOverviewPage() {
         <StatTile icon={PackageX} label="Out of stock" value={o.outOfStock.length} hint={o.outOfStock.length ? o.outOfStock.slice(0, 2).join(', ') : 'Every tool has stock'} tone={o.outOfStock.length ? 'danger' : 'success'} href="/coordinator/inventory?stock=out" />
       </StatRow>
 
-      <div className="grid grid-cols-1 gap-section lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-section lg:grid-cols-3">
         <OfficeAnnouncements href="/coordinator/announcements" />
         <ListCard title="Today's jobs" count={o.jobsToday.length} href="/coordinator/jobs" linkLabel="Scheduling" empty="No jobs scheduled for today.">
           {o.jobsToday.slice(0, 3).map((j) => (
@@ -37,23 +37,12 @@ export default async function CoordinatorOverviewPage() {
           ))}
         </ListCard>
 
-        <ListCard title="Timed in now" count={o.timedIn.length} href="/coordinator/tracking" linkLabel="Live map" empty="No one has timed in yet today.">
-          {o.timedIn.slice(0, 3).map((p) => (
-            <ListRow key={p.id} leading={<Avatar name={p.name} />} primary={p.name} right={`Since ${formatTime(p.since)}`} />
-          ))}
-        </ListCard>
-
         <ListCard title="Tools out with crews" count={o.toolsOut.length} href="/coordinator/inventory?tab=borrowed" linkLabel="Inventory" empty="All tools are in the warehouse.">
           {o.toolsOut.slice(0, 3).map((t) => (
             <ListRow key={t.id} primary={`${t.qty > 1 ? `${t.qty} × ` : ''}${t.tool}`} secondary={t.name} right={formatAgo(t.since)} />
           ))}
         </ListCard>
 
-        <ListCard title="Out of stock" count={o.outOfStock.length} href="/coordinator/inventory?stock=out" linkLabel="Inventory" empty="Every tool has stock available.">
-          {o.outOfStock.slice(0, 3).map((name) => (
-            <ListRow key={name} primary={name} badge={<Badge tone="danger">0 available</Badge>} />
-          ))}
-        </ListCard>
       </div>
     </Page>
   )

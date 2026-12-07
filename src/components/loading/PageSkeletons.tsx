@@ -17,8 +17,8 @@ export function OverviewSkeleton() {
       <SkeletonArea label="Loading today's overview" className="flex flex-col gap-section">
         <SkeletonPageHeader actions={false} />
         <SkeletonStatRow />
-        <div className="grid grid-cols-1 gap-section lg:grid-cols-2">
-          {Array.from({ length: 4 }, (_, i) => <SkeletonListCard key={i} />)}
+        <div className="grid grid-cols-1 gap-section lg:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => <SkeletonListCard key={i} />)}
         </div>
       </SkeletonArea>
     </Page>

@@ -21,7 +21,7 @@ export function EmptyState({
   className?: string
 }) {
   return (
-    <div className={cx('flex flex-col items-center justify-center px-card py-12 text-center', className)}>
+    <div className={cx('flex flex-1 flex-col items-center justify-center px-card py-10 text-center', className)}>
       <span className="mb-4 flex size-14 items-center justify-center rounded-pill bg-surface-soft text-ink-3">
         <Icon className="size-6" aria-hidden />
       </span>

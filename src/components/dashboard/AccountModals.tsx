@@ -3,7 +3,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { AlertTriangle, CheckCircle2, ChevronRight, KeyRound, LogOut } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { updateAdminPassword } from '@/app/actions/credentials'
@@ -33,7 +32,6 @@ function ActionRow({ icon: Icon, label, danger, onClick }: { icon: typeof KeyRou
 }
 
 export function AccountModals({ open, onClose, name, title }: { open: boolean; onClose: () => void; name: string; title: string }) {
-  const router = useRouter()
   const [step, setStep] = useState<Step>(null)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -87,7 +85,8 @@ export function AccountModals({ open, onClose, name, title }: { open: boolean; o
     try {
       await createClient().auth.signOut()
     } finally {
-      router.push('/login')
+      // replace, not push: Back must not bring the signed-out admin's page back from the browser's memory
+      window.location.replace('/login')
     }
   }
 

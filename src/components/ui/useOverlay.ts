@@ -1,6 +1,6 @@
 // useOverlay: shared behaviour for Modal and Drawer (close on Escape, stop the page scrolling behind).
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 
 // Open overlays, newest last: Escape closes only the top one (a map window over the job form, not both)
 const openOverlays: object[] = []
@@ -36,4 +36,17 @@ export function useOverlay(isOpen: boolean, onClose: () => void) {
   }, [isOpen])
 
   return mounted
+}
+
+/** Backdrop props: close only when the press both starts and ends on the backdrop. A press that starts inside the
+ *  window and ends outside (the window shrank mid-click, e.g. a name list closing, or a drag) must not close it. */
+export function backdropClose(onClose: () => void) {
+  return {
+    onMouseDown: (e: MouseEvent<HTMLElement>) => {
+      e.currentTarget.dataset.pressed = String(e.target === e.currentTarget)
+    },
+    onClick: (e: MouseEvent<HTMLElement>) => {
+      if (e.target === e.currentTarget && e.currentTarget.dataset.pressed === 'true') onClose()
+    },
+  }
 }

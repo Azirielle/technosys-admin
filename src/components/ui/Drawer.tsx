@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconButton } from './Button'
 import { cx } from './cx'
-import { useOverlay } from './useOverlay'
+import { backdropClose, useOverlay } from './useOverlay'
 
 const WIDTH = { md: 'max-w-md', lg: 'max-w-xl', xl: 'max-w-3xl' }
 
@@ -37,9 +37,7 @@ export function Drawer({
   return createPortal(
     <div
       className="fixed inset-0 z-[9998] flex justify-end bg-scrim p-3 animate-in fade-in duration-150"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
+      {...backdropClose(onClose)}
     >
       <aside
         role="dialog"

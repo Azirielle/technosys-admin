@@ -2,10 +2,15 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import type { LoginMessageKey } from './messages'
 
 // Each person signs in with a username; the login email is <username>@technocycle.ph.
 // (Demo accounts: ceo / ceo, hr / hr, coordinator / coordinator.)
 const DOMAIN = 'technocycle.ph'
+
+function fail(key: LoginMessageKey): never {
+  return redirect(`/login?message=${key}`)
+}
 
 const HOME_BY_ROLE: Record<string, string> = {
   ceo: '/ceo',
@@ -20,7 +25,7 @@ export async function login(formData: FormData) {
   const password = String(formData.get('password') || '')
 
   if (!identifier || !password) {
-    return redirect('/login?message=Please enter your username and password')
+    return fail('missing_credentials')
   }
 
   const email = identifier.includes('@') ? identifier : `${identifier.replace(/\s+/g, '.')}@${DOMAIN}`
@@ -28,13 +33,13 @@ export async function login(formData: FormData) {
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
   if (error || !data.user) {
-    return redirect('/login?message=Invalid username or password')
+    return fail('invalid_credentials')
   }
 
   const { data: profile } = await supabase.from('profiles').select('role, lifecycle_status').eq('id', data.user.id).single()
   if (!profile || !['active', 'on_leave'].includes(profile.lifecycle_status)) {
     await supabase.auth.signOut()
-    return redirect('/login?message=This account is not active. Please contact HR.')
+    return fail('inactive_account')
   }
 
   const home = HOME_BY_ROLE[profile.role] || '/technician'

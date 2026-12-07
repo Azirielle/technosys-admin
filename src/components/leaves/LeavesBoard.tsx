@@ -3,8 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePageCommand } from '@/components/commands/pageCommands'
-import { ArrowRight, CalendarOff, Paperclip } from 'lucide-react'
+import { ArrowRight, CalendarOff, Download, Paperclip } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { formatDay } from '@/lib/format'
 import { formatLeaveDuration, formatTimeAgo } from '@/lib/hr-status'
 import { LEAVE_LABELS, REQUEST_STATUS } from '@/lib/labels'
 import {
@@ -36,6 +37,47 @@ const EMPTY_TEXT: Record<LeaveFilter, string> = {
   approved: 'No approved leave yet.',
   rejected: 'No declined leave.',
   all: 'Technicians file leave from the mobile app. Their requests show up here.',
+}
+
+const TAB_NAMES: Record<LeaveFilter, string> = {
+  pending: 'Waiting',
+  approved: 'Approved',
+  rejected: 'Declined',
+  all: 'All',
+}
+
+const todayManila = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
+
+/** Exports the leave requests shown in the current tab as an Excel file. */
+async function exportLeavesExcel(filter: LeaveFilter, rowsData: LeaveRecord[]) {
+  const XLSX = await import('xlsx')
+  const tabName = TAB_NAMES[filter]
+  const rows = [
+    ['Technocycle leave requests'],
+    ['Status', tabName],
+    ['Generated', new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })],
+    [],
+    ['Employee', 'Leave type', 'Dates', 'Days', 'Reason', 'Status', 'Decision reason', 'Date filed'],
+    ...rowsData.map((l) => {
+      const { dateRangeStr, daysCount } = formatLeaveDuration(l.start_date, l.end_date)
+      const status = (REQUEST_STATUS[l.status] ?? REQUEST_STATUS.pending).label
+      return [
+        applicantName(l),
+        LEAVE_LABELS[l.leave_type] ?? l.leave_type,
+        dateRangeStr,
+        daysCount,
+        l.reason || '',
+        status,
+        l.rejection_reason || '',
+        l.created_at ? formatDay(l.created_at) : '',
+      ]
+    }),
+  ]
+  const sheet = XLSX.utils.aoa_to_sheet(rows)
+  sheet['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 22 }, { wch: 8 }, { wch: 40 }, { wch: 12 }, { wch: 40 }, { wch: 14 }]
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Leave requests')
+  XLSX.writeFile(book, `technocycle_leave_requests_${tabName.toLowerCase()}_${todayManila()}.xlsx`)
 }
 
 export function LeavesBoard() {
@@ -135,6 +177,11 @@ export function LeavesBoard() {
             ? `${counts.pending} ${counts.pending === 1 ? 'request is' : 'requests are'} waiting for your decision.`
             : 'Nothing is waiting for your decision.'
         }
+        actions={
+          <Button icon={Download} disabled={loading || shown.length === 0} onClick={() => exportLeavesExcel(filter, shown)}>
+            Export Excel
+          </Button>
+        }
       />
 
       <Tabs
@@ -145,10 +192,10 @@ export function LeavesBoard() {
           setPage(1)
         }}
         items={[
-          { value: 'pending', label: 'Waiting', count: counts.pending },
-          { value: 'approved', label: 'Approved', count: counts.approved },
-          { value: 'rejected', label: 'Declined', count: counts.rejected },
-          { value: 'all', label: 'All', count: leaves.length },
+          { value: 'pending', label: TAB_NAMES.pending, count: counts.pending },
+          { value: 'approved', label: TAB_NAMES.approved, count: counts.approved },
+          { value: 'rejected', label: TAB_NAMES.rejected, count: counts.rejected },
+          { value: 'all', label: TAB_NAMES.all, count: leaves.length },
         ]}
       />
 

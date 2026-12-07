@@ -73,7 +73,7 @@ export function SearchSelect({
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="relative">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
         <input
@@ -111,7 +111,8 @@ export function SearchSelect({
       </div>
 
       {open && (
-        <ul id={listId} role="listbox" className="max-h-52 overflow-y-auto rounded-control border border-line bg-surface p-1 shadow-raised">
+        // Floats over the fields below: in the page flow, closing it on blur moved the button you were clicking.
+        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-52 overflow-y-auto rounded-control border border-line bg-surface p-1 shadow-raised">
           {shown.length === 0 && <li className="px-3 py-3 text-small text-ink-3">{emptyText}</li>}
           {shown.map((o, i) => (
             <li
