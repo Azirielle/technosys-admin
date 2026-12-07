@@ -77,7 +77,7 @@ export function ApprovalsList({ reviews, overtime, onChanged }: { reviews: Revie
             {declining === r.id ? (
               <div className="flex flex-wrap items-center gap-2">
                 <Input className="min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why not? The person sees this." autoFocus aria-label="Reason for declining" />
-                <Button size="sm" variant="ghost" onClick={() => setDeclining(null)}>Back</Button>
+                <Button size="sm" variant="ghost" onClick={() => setDeclining(null)}>Cancel</Button>
                 <Button size="sm" variant="danger" loading={busy === r.id} onClick={() => review(r, false)}>Decline</Button>
               </div>
             ) : (
