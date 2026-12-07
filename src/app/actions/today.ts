@@ -13,7 +13,7 @@ import { logActivity } from './activity'
 type Res = { ok: true } | { ok: false; error: string }
 
 const SAYS: Record<string, string> = {
-  need_reason: 'Write a reason (at least a few words).',
+  need_reason: 'Write a reason of at least 10 characters.',
   hr_only: 'Fake GPS time-ins are decided by HR.',
   already_decided: 'Someone already decided this one.',
   already_closed: 'They already timed out.',
@@ -30,6 +30,7 @@ async function office() {
 
 export async function decideReview(reviewId: string, approve: boolean, note: string, personId: string, what: string): Promise<Res> {
   if (!(await office())) return { ok: false, error: 'Office staff only.' }
+  if (!approve && note.trim().length < 10) return { ok: false, error: say('need_reason') }
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('decide_review', { p_review_id: reviewId, p_approve: approve, p_note: note || undefined })
   const status = (data as { status?: string } | null)?.status

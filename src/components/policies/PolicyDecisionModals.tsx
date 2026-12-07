@@ -53,7 +53,7 @@ export function PublishPolicyModal({ policy, onClose, onDone }: { policy: Compan
       <div className="flex flex-col gap-stack">
         <p className="text-small text-ink-2">It replaces any earlier version. If it must be signed, staff are asked to sign it in the app.</p>
         <Field label="Takes effect" htmlFor="pub-date" hint="Giving staff about 3 days to read it is usual." error={error}>
-          <Input id="pub-date" type="date" value={date} disabled={now} onChange={(e) => setDate(e.target.value)} />
+          <Input id="pub-date" type="date" value={date} min={daysFromToday(0)} disabled={now} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Checkbox checked={bigChange} onChange={(e) => setBigChange(e.target.checked)} label="Big change" hint="Everyone has to sign again, even if they signed an earlier version." />
         <Checkbox checked={now} onChange={(e) => setNow(e.target.checked)} label="Takes effect today" hint="Only for urgent safety or legal changes." />

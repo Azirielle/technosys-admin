@@ -1,11 +1,12 @@
 // PolicyDrawer: one policy in a side panel — the text, who signed, its history, and the next action for its status.
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Archive, Check, FilePen, GitBranch, MessageSquareWarning, Send } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Archive, Check, FilePen, GitBranch, MessageSquareWarning, Printer, Send } from 'lucide-react'
+import { printElement } from '@/lib/printElement'
 import type { CompanyPolicy } from '@/app/actions/policies'
 import { formatDay } from '@/lib/format'
-import { Badge, Button, Drawer, Tabs } from '@/components/ui'
+import { Badge, Button, Drawer, Tabs, useToast } from '@/components/ui'
 import FormattedPolicyDocument from './FormattedPolicyDocument'
 import { PolicySignatures } from './PolicySignatures'
 import { PolicyHistory } from './PolicyHistory'
@@ -39,6 +40,8 @@ export function PolicyDrawer({
   actions: PolicyActions
 }) {
   const [view, setView] = useState<View>('document')
+  const doc = useRef<HTMLDivElement>(null)
+  const toast = useToast()
   useEffect(() => setView('document'), [policy?.id])
   if (!policy) return null
   const status = STATUS[policy.status] ?? STATUS.draft
@@ -106,7 +109,11 @@ export function PolicyDrawer({
             <p className="text-caption text-ink-3">
               {policy.is_mandatory ? 'Must be signed' : 'Optional to sign'} · takes effect {policy.effective_date ? formatDay(policy.effective_date) : 'when published'}
             </p>
-            <div className="border-t border-line pt-5">
+            <Button size="sm" variant="ghost" icon={Printer} className="self-start"
+              onClick={() => printElement(doc.current, policy.title) || toast.error('Allow pop-ups for this site to print.')}>
+              Print or save as PDF
+            </Button>
+            <div ref={doc} className="border-t border-line pt-5">
               <FormattedPolicyDocument content={policy.content_markdown} />
             </div>
           </>

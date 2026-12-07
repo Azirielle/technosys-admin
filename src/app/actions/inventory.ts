@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import { logActivity } from "./activity"
 import { verifyRoleAccess } from "@/lib/permissions"
+import { MAX_TOOL_UNITS, toolPhotoProblem } from "@/components/inventory/types"
 
 /** Office staff only. write = lending, returns and tool edits. */
 async function canUseInventory(write = false) {
@@ -57,6 +58,13 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
     if (!Number.isInteger(total_stock) || total_stock < 0) {
       return { error: "Total owned must be a whole number, 0 or more." }
     }
+    // Each unit gets its own tag row, so a typo like 100000 would make 100,000 rows
+    if (total_stock > MAX_TOOL_UNITS) return { error: `Total owned can be up to ${MAX_TOOL_UNITS.toLocaleString('en-PH')}.` }
+    const photoProblem = toolPhotoProblem(imageFile)
+    if (photoProblem) return { error: photoProblem }
+
+    const { data: sameName } = await supabaseAdmin.from('tools').select('id').ilike('name', name.replace(/[\\%_]/g, '\\$&')).neq('id', id || '00000000-0000-0000-0000-000000000000').limit(1)
+    if (sameName?.length) return { error: 'A tool with this name is already in the list.' }
 
     // In the warehouse = total owned minus what's lent out now (never typed in, so it can't drift)
     let lentOut = 0
@@ -154,8 +162,14 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
         finalImageUrl = publicUrl
       }
 
+      // A typed maker's serial (not the generated TC-EQP-#### default) becomes the first unit's tag
+      const makerSerial = serial_number && !/^TC-EQP-\d{4}$/.test(serial_number) ? serial_number : null
+      if (makerSerial) {
+        const { data: taken } = await supabaseAdmin.from('tool_units').select('id').eq('tag', makerSerial).limit(1)
+        if (taken?.length) return { error: `The tag ${makerSerial} is already on another tool.` }
+      }
       // Insert new tool
-      const { error } = await supabaseAdmin
+      const { data: made, error } = await supabaseAdmin
         .from('tools')
         .insert({
           name,
@@ -169,8 +183,14 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
           min_stock,
           image_url: finalImageUrl
         })
-      
+        .select('id')
+        .single()
+
       dbError = error
+      if (!error && made && makerSerial) {
+        const { data: first } = await supabaseAdmin.from('tool_units').select('id').eq('tool_id', made.id).order('tag').limit(1)
+        if (first?.length) await supabaseAdmin.from('tool_units').update({ tag: makerSerial }).eq('id', first[0].id)
+      }
     }
 
     if (dbError) throw dbError

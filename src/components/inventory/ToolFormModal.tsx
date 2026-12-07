@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from 'react'
 import { Package, RefreshCw } from 'lucide-react'
 import { createOrUpdateInventoryItem } from '@/app/actions/inventory'
 import { Button, Field, IconButton, Input, Modal, Select, Textarea } from '@/components/ui'
-import { CATEGORIES, TOOL_STATUS, newAssetTag, type Tool } from './types'
+import { CATEGORIES, TOOL_STATUS, newAssetTag, toolPhotoProblem, type Tool } from './types'
 
 export function ToolFormModal({
   isOpen,
@@ -34,6 +34,9 @@ export function ToolFormModal({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
+    // Checked here too: a big photo would otherwise hit the upload limit with no clear message
+    const photoProblem = toolPhotoProblem(data.get('image') as File | null)
+    if (photoProblem) return setError(photoProblem)
     setError(null)
     startSaving(async () => {
       const res = await createOrUpdateInventoryItem(data)
@@ -84,7 +87,7 @@ export function ToolFormModal({
             />
           </Field>
           <Field label="Total owned" htmlFor="tool-total" required hint="In the warehouse is worked out: total minus what's lent out.">
-            <Input id="tool-total" name="total_stock" type="number" min={0} required defaultValue={tool?.total_stock ?? 1} />
+            <Input id="tool-total" name="total_stock" type="number" min={0} step="any" required defaultValue={tool?.total_stock ?? 1} />
           </Field>
           <Field label="Warn me below" htmlFor="tool-min-stock" hint="Optional. Alerts you if warehouse stock drops below this.">
             <Input id="tool-min-stock" name="min_stock" type="number" min={0} defaultValue={tool?.min_stock ?? ''} placeholder="No warning" />

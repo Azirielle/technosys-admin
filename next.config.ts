@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
     root: path.resolve(__dirname),
   },
   experimental: {
+    serverActions: { bodySizeLimit: '6mb' }, // tool photos up to 5 MB
     optimizePackageImports: ['lucide-react', 'date-fns', 'recharts'],
   },
   serverExternalPackages: ['pdf-parse', '@langchain/textsplitters', 'playwright'],

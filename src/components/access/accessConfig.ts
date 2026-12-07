@@ -54,8 +54,9 @@ export function timeLeft(expiresAt: string | null) {
   if (!expiresAt) return 'No end date'
   const ms = new Date(expiresAt).getTime() - Date.now()
   if (ms <= 0) return 'Ended'
-  const hours = Math.floor(ms / 3600000)
-  if (hours < 24) return `Ends in ${Math.max(1, hours)} h`
-  const days = Math.floor(hours / 24)
+  // Round, not floor: a grant made a second ago for 1 day must read "1 day", not "23 h" (CEO ID-098..100).
+  const hours = Math.ceil(ms / 3600000)
+  if (hours < 24) return `Ends in ${hours} h`
+  const days = Math.round(ms / 86400000)
   return `Ends in ${days} ${days === 1 ? 'day' : 'days'}`
 }

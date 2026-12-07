@@ -1,14 +1,18 @@
 // HandbookModal: every published policy in one document, with a contents list and Print / Save as PDF.
 'use client'
 
+import { useRef } from 'react'
 import { BookOpen, Printer } from 'lucide-react'
+import { printElement } from '@/lib/printElement'
 import type { CompanyPolicy } from '@/app/actions/policies'
 import { formatLongDate } from '@/lib/format'
-import { Button, EmptyState, Modal } from '@/components/ui'
+import { Button, EmptyState, Modal, useToast } from '@/components/ui'
 import FormattedPolicyDocument from './FormattedPolicyDocument'
 import { categoryLabel, todayYmd } from './policyLabels'
 
 export function HandbookModal({ isOpen, policies, onClose }: { isOpen: boolean; policies: CompanyPolicy[]; onClose: () => void }) {
+  const book = useRef<HTMLDivElement>(null)
+  const toast = useToast()
   if (!isOpen) return null
   const published = policies.filter((p) => p.status === 'active').sort((a, b) => a.title.localeCompare(b.title))
 
@@ -21,12 +25,12 @@ export function HandbookModal({ isOpen, policies, onClose }: { isOpen: boolean; 
       subtitle={`All ${published.length} published policies, as of ${formatLongDate(todayYmd())}`}
       maxWidth="4xl"
       contentHeight="h-[90vh]"
-      headerExtra={<Button size="sm" icon={Printer} onClick={() => window.print()} disabled={published.length === 0}>Print or save as PDF</Button>}
+      headerExtra={<Button size="sm" icon={Printer} onClick={() => printElement(book.current, 'Employee handbook') || toast.error('Allow pop-ups for this site to print.')} disabled={published.length === 0}>Print or save as PDF</Button>}
     >
       {published.length === 0 ? (
         <EmptyState icon={BookOpen} title="Nothing published yet" description="Published policies are collected here into one handbook." />
       ) : (
-        <div className="flex flex-col gap-8">
+        <div ref={book} className="flex flex-col gap-8">
           <nav aria-label="Contents" className="rounded-control bg-surface-soft p-4">
             <p className="mb-2 text-caption font-medium text-ink-3">Contents</p>
             <ol className="list-decimal pl-5 text-small text-ink">

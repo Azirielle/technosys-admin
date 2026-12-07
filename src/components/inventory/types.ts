@@ -88,3 +88,15 @@ export function newAssetTag() {
   return `TC-EQP-${Math.floor(1000 + Math.random() * 9000)}`
 }
 
+
+/** Most units of one tool (each gets its own tag row) */
+export const MAX_TOOL_UNITS = 1000
+const MAX_PHOTO_MB = 5
+
+/** Why a chosen tool photo can't be used, or null when it can (or none was chosen) */
+export function toolPhotoProblem(file: File | null): string | null {
+  if (!file || !file.size) return null
+  if (!file.type.startsWith('image/')) return 'Pick a photo (JPG or PNG).'
+  if (file.size > MAX_PHOTO_MB * 1024 * 1024) return `Pick a photo under ${MAX_PHOTO_MB} MB.`
+  return null
+}

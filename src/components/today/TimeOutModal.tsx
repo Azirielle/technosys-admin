@@ -14,13 +14,16 @@ export function TimeOutModal({ day, onClose, onDone }: { day: WorkDay | null; on
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [timeError, setTimeError] = useState<string | null>(null)
 
   // A fresh form for each person
   const [forId, setForId] = useState<string | null>(null)
-  if ((day?.id ?? null) !== forId) { setForId(day?.id ?? null); setTime('17:00'); setReason(''); setError(null) }
+  if ((day?.id ?? null) !== forId) { setForId(day?.id ?? null); setTime('17:00'); setReason(''); setError(null); setTimeError(null) }
   if (!day) return null
 
   async function save() {
+    if (!time) return setTimeError('Pick the time they left.')
+    if (reason.trim().length < 10) return setError('Write a reason of at least 10 characters.')
     // The time is on the work day's date (Manila)
     const iso = new Date(`${day!.work_date}T${time}:00+08:00`).toISOString()
     setSaving(true)
@@ -36,7 +39,7 @@ export function TimeOutModal({ day, onClose, onDone }: { day: WorkDay | null; on
       subtitle={`Timed in ${new Date(day.time_in).toLocaleString('en-PH', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' })} at ${day.place_name}`}
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={saving} onClick={save}>Time out</Button></>}>
       <div className="flex flex-col gap-stack">
-        <Field label="They left at" htmlFor="to-time"><Input id="to-time" type="time" value={time} onChange={(e) => { setTime(e.target.value); setError(null) }} /></Field>
+        <Field label="They left at" htmlFor="to-time" required error={timeError}><Input id="to-time" type="time" value={time} onChange={(e) => { setTime(e.target.value); setError(null); setTimeError(null) }} /></Field>
         <Field label="Reason" htmlFor="to-reason" required error={error} hint="At least 10 characters. HR and the person see it.">
           <Input id="to-reason" value={reason} onChange={(e) => { setReason(e.target.value); setError(null) }} placeholder="Phone died, left with the crew at 5" />
         </Field>
