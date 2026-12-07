@@ -93,7 +93,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, vehicles, 
   // What each step still needs before Next (null = ready)
   const missing = (n: number): string | null => {
     if (n === 1) return !form.client_name.trim() ? 'Enter the client.' : !form.scope ? 'Pick the scope of work.' : !form.address.trim() ? 'Enter the address.' : !pinned ? 'Place the pin on the map.' : null
-    if (n === 2) return !(form.start_date && form.end_date && form.start_time && form.end_time) ? 'Enter the days and times.' : form.end_time === form.start_time ? 'The start and end times are the same.' : form.report_to === 'hq' && !form.hq_office_id ? 'Pick the office they report to.' : null
+    if (n === 2) return !(form.start_date && form.end_date && form.start_time && form.end_time) ? 'Enter the days and times.' : !job && form.start_date < manilaToday() ? 'Pick today or a later day.' : form.end_time === form.start_time ? 'The start and end times are the same.' : form.report_to === 'hq' && !form.hq_office_id ? 'Pick the office they report to.' : null
     if (n === 3) return !form.lead_id ? 'Pick the lead.' : form.driver_id && !form.vehicle_id ? 'Pick the vehicle for the driver.' : blocked ? 'Fix the red rows first.' : null
     return null
   }
@@ -141,7 +141,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, vehicles, 
         {step === 2 && <section className="flex flex-col gap-stack">
           <h3 className="text-small font-medium text-ink">When</h3>
           <div className="grid grid-cols-2 gap-stack sm:grid-cols-4">
-            <Field label="First day" htmlFor="job-start-date" required><Input id="job-start-date" type="date" value={form.start_date} onChange={(e) => set({ start_date: e.target.value, end_date: form.end_date < e.target.value ? e.target.value : form.end_date })} /></Field>
+            <Field label="First day" htmlFor="job-start-date" required><Input id="job-start-date" type="date" min={job ? undefined : manilaToday()} value={form.start_date} onChange={(e) => set({ start_date: e.target.value, end_date: form.end_date < e.target.value ? e.target.value : form.end_date })} /></Field>
             <Field label="Last day" htmlFor="job-end-date" required><Input id="job-end-date" type="date" min={form.start_date} value={form.end_date} onChange={(e) => set({ end_date: e.target.value })} /></Field>
             <Field label="Start" htmlFor="job-start-time" required><Input id="job-start-time" type="time" value={form.start_time} onChange={(e) => set({ start_time: e.target.value })} /></Field>
             <Field label="End" htmlFor="job-end-time" required><Input id="job-end-time" type="time" value={form.end_time} onChange={(e) => set({ end_time: e.target.value })} /></Field>
@@ -191,7 +191,7 @@ export function JobFormDrawer({ holidays, open, job, prefill, people, vehicles, 
               ))}
             </ul>
           )}
-          <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 rounded-card bg-surface-soft p-card-sm text-small">
+          <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 [overflow-wrap:anywhere] rounded-card bg-surface-soft p-card-sm text-small">
             <dt className="text-ink-3">Where</dt><dd className="text-ink">{form.is_vip && <span className="mr-1.5 rounded-pill bg-warning-soft px-2 py-0.5 text-micro font-semibold text-warning">VIP</span>}{form.client_name} · {form.address}</dd>
             <dt className="text-ink-3">Scope</dt><dd className="text-ink">{scopeLabel(form.scope || null) ?? '—'}</dd>
             <dt className="text-ink-3">When</dt><dd className="text-ink">{dateRange(form.start_date, form.end_date)}, {clock(form.start_time)} – {clock(form.end_time)}

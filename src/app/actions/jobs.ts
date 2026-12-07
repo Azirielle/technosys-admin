@@ -9,7 +9,7 @@ import { verifyRoleAccess } from '@/lib/permissions'
 import { sendPushToUser } from '@/lib/push'
 import { sendSmsToUser } from '@/lib/sms'
 import { logActivity } from './activity'
-import { PRIORITY, SCOPES, blocks, clock, dateRange, type JobInput } from '@/components/jobs/jobTypes'
+import { PRIORITY, SCOPES, blocks, clock, dateRange, manilaToday, type JobInput } from '@/components/jobs/jobTypes'
 import type { Json } from '@/lib/supabase/database.types'
 import { shiftsOverlap } from '@/components/jobs/shifts'
 import { parseCoords } from '@/components/jobs/coords'
@@ -89,6 +89,7 @@ export async function saveJob(input: JobInput, jobId?: string): Promise<Result> 
   if (!authorized || !userId) return { ok: false, error: 'Only the Coordinator can schedule jobs.' }
   const problem = problemsIn(input)
   if (problem) return { ok: false, error: problem }
+  if (!jobId && input.start_date < manilaToday()) return { ok: false, error: 'Pick today or a later day.' }
   if (jobId && input.change_reason.trim().length < 5) return { ok: false, error: 'Say why the job is changing (the crew sees it).' }
 
   const supabase = await createClient()
