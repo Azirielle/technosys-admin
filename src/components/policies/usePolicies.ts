@@ -50,8 +50,14 @@ export function usePolicies() {
       const audience = staff.filter((s) =>
         p.target_audience === 'technician' ? FIELD_ROLES.includes(s.role) : p.target_audience === 'admin' ? OFFICE_ROLES.includes(s.role) : true,
       )
-      const signed = acks.filter((a) => a.policy_id === p.id && a.policy_version === p.version)
-      const signedIds = new Set(signed.map((a) => a.user_id))
+      // Count each person in the audience once: signatures from archived staff or repeat signings made "18 of 16" (CEO ID-129).
+      const audienceIds = new Set(audience.map((s) => s.id))
+      const signedIds = new Set<string>()
+      const signed = acks.filter((a) => {
+        if (a.policy_id !== p.id || a.policy_version !== p.version || !audienceIds.has(a.user_id) || signedIds.has(a.user_id)) return false
+        signedIds.add(a.user_id)
+        return true
+      })
       map[p.id] = { signed, unsigned: audience.filter((s) => !signedIds.has(s.id)), eligible: audience.length }
     }
     return map
