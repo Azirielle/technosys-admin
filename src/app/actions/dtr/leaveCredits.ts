@@ -20,6 +20,11 @@ export interface ApprovedLeaveRow {
   sick_days?: number
 }
 
+export interface LeaveCreditAdjustments {
+  sick?: number
+  vacation?: number
+}
+
 export interface DayLeaveInfo {
   label: LeaveCreditCategory
   leaveType: string
@@ -47,7 +52,8 @@ function dateRange(startStr: string, endStr: string): string[] {
 export function buildEmployeeLeaveMap(
   leaves: ApprovedLeaveRow[],
   yearStart: string,
-  cutoffEnd: string
+  cutoffEnd: string,
+  adjustments: LeaveCreditAdjustments = {}
 ): Map<string, DayLeaveInfo> {
   const leaveMap = new Map<string, DayLeaveInfo>()
 
@@ -75,9 +81,9 @@ export function buildEmployeeLeaveMap(
   // 2. Sort leave days chronologically
   candidateDays.sort((a, b) => a.dateStr.localeCompare(b.dateStr))
 
-  // 3. Walk days with 5 sick + 5 vacation credit balances
-  let sickCredits = 5
-  let vacationCredits = 5
+  // 3. Walk days with 5 sick + 5 vacation credit balances plus any HR manual adjustments
+  let sickCredits = Math.max(0, 5 + (adjustments.sick ?? 0))
+  let vacationCredits = Math.max(0, 5 + (adjustments.vacation ?? 0))
 
   for (const day of candidateDays) {
     const t = (day.leaveType || '').toLowerCase().trim()

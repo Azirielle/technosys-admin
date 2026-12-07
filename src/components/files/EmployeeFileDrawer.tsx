@@ -8,9 +8,10 @@ import { Button, Drawer, Tabs } from '@/components/ui'
 import { DocumentChecklist } from './DocumentChecklist'
 import { WarningList } from './WarningList'
 import { SignInPanel } from './SignInPanel'
+import { LeaveCreditsPanel } from './LeaveCreditsPanel'
 import { EMPLOYMENT_STATUS, LEVELS, fileStatus, labelOf, type DocKey, type EmployeeFile } from './requirements'
 
-type View = 'documents' | 'warnings' | 'signin'
+type View = 'documents' | 'warnings' | 'credits' | 'signin'
 
 export function EmployeeFileDrawer({
   employee,
@@ -22,6 +23,8 @@ export function EmployeeFileDrawer({
   onEditDetails,
   onArchive,
   onAddWarning,
+  onAdjustCredits,
+  creditsVersion,
   hasPhoneRequest,
   onSignInChanged,
 }: {
@@ -34,6 +37,8 @@ export function EmployeeFileDrawer({
   onEditDetails: () => void
   onArchive: () => void
   onAddWarning: () => void
+  onAdjustCredits: () => void
+  creditsVersion?: number
   /** Waiting for HR to approve a new phone: open on the Sign-in tab */
   hasPhoneRequest: boolean
   onSignInChanged: () => void
@@ -80,6 +85,7 @@ export function EmployeeFileDrawer({
           items={[
             { value: 'documents', label: 'Documents', count: s.done },
             { value: 'warnings', label: 'Warnings', count: employee.warnings.length },
+            { value: 'credits', label: 'Leave credits' },
             { value: 'signin', label: hasPhoneRequest ? 'Sign-in (new phone)' : 'Sign-in' },
           ]}
         />
@@ -87,6 +93,8 @@ export function EmployeeFileDrawer({
           <DocumentChecklist employee={employee} savingKey={savingKey} onToggle={onToggleDocument} />
         ) : view === 'warnings' ? (
           <WarningList warnings={employee.warnings} onAdd={onAddWarning} />
+        ) : view === 'credits' ? (
+          <LeaveCreditsPanel key={`${employee.id}-${creditsVersion ?? 0}`} employee={employee} onAdjust={onAdjustCredits} />
         ) : (
           <SignInPanel key={employee.id} employee={employee} onChanged={onSignInChanged} />
         )}

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePageCommand } from '@/components/commands/pageCommands'
 import { ArrowRight, CalendarOff, Download, Paperclip } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { formatDay } from '@/lib/format'
 import { formatLeaveDuration, formatTimeAgo } from '@/lib/hr-status'
 import { LEAVE_LABELS, REQUEST_STATUS } from '@/lib/labels'
 import {
@@ -29,6 +28,8 @@ import {
 import { notifyLeaveDecision } from '@/app/actions/notifications'
 import { LeaveReviewModal } from './LeaveReviewModal'
 import { LeaveDeclineModal } from './LeaveDeclineModal'
+import { LeaveCalendar } from './LeaveCalendar'
+import { TAB_NAMES, exportLeavesExcel, todayManila } from './exportLeaves'
 import { applicantName, type LeaveFilter, type LeaveRecord } from './types'
 
 
@@ -39,52 +40,13 @@ const EMPTY_TEXT: Record<LeaveFilter, string> = {
   all: 'Technicians file leave from the mobile app. Their requests show up here.',
 }
 
-const TAB_NAMES: Record<LeaveFilter, string> = {
-  pending: 'Waiting',
-  approved: 'Approved',
-  rejected: 'Declined',
-  all: 'All',
-}
-
-const todayManila = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
-
-/** Exports the leave requests shown in the current tab as an Excel file. */
-async function exportLeavesExcel(filter: LeaveFilter, rowsData: LeaveRecord[]) {
-  const XLSX = await import('xlsx')
-  const tabName = TAB_NAMES[filter]
-  const rows = [
-    ['Technocycle leave requests'],
-    ['Status', tabName],
-    ['Generated', new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })],
-    [],
-    ['Employee', 'Leave type', 'Dates', 'Days', 'Reason', 'Status', 'Decision reason', 'Date filed'],
-    ...rowsData.map((l) => {
-      const { dateRangeStr, daysCount } = formatLeaveDuration(l.start_date, l.end_date)
-      const status = (REQUEST_STATUS[l.status] ?? REQUEST_STATUS.pending).label
-      return [
-        applicantName(l),
-        LEAVE_LABELS[l.leave_type] ?? l.leave_type,
-        dateRangeStr,
-        daysCount,
-        l.reason || '',
-        status,
-        l.rejection_reason || '',
-        l.created_at ? formatDay(l.created_at) : '',
-      ]
-    }),
-  ]
-  const sheet = XLSX.utils.aoa_to_sheet(rows)
-  sheet['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 22 }, { wch: 8 }, { wch: 40 }, { wch: 12 }, { wch: 40 }, { wch: 14 }]
-  const book = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(book, sheet, 'Leave requests')
-  XLSX.writeFile(book, `technocycle_leave_requests_${tabName.toLowerCase()}_${todayManila()}.xlsx`)
-}
-
 export function LeavesBoard() {
   const supabase = useMemo(() => createClient(), [])
   const toast = useToast()
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [view, setView] = useState<'list' | 'calendar'>('list')
+  const [calMonth, setCalMonth] = useState(() => todayManila().slice(0, 7))
   const [filter, setFilter] = useState<LeaveFilter>('pending')
   const [page, setPage] = useState(1)
   const [tableRef, perPage] = useFitRows() // as many rows as fit on the screen: pages, no scroll
@@ -169,7 +131,7 @@ export function LeavesBoard() {
   }, [selected, leaves])
 
   return (
-    <Page>
+    <Page wide={view === 'calendar'} className={view === 'calendar' ? 'lg:h-full' : undefined}>
       <PageHeader
         title="Leave requests"
         subtitle={
@@ -178,28 +140,46 @@ export function LeavesBoard() {
             : 'Nothing is waiting for your decision.'
         }
         actions={
-          <Button icon={Download} disabled={loading || shown.length === 0} onClick={() => exportLeavesExcel(filter, shown)}>
-            Export Excel
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Tabs
+              size="sm"
+              label="Leave view"
+              value={view}
+              onChange={setView}
+              items={[
+                { value: 'list', label: 'List' },
+                { value: 'calendar', label: 'Calendar' },
+              ]}
+            />
+            {view === 'list' && (
+              <Button icon={Download} disabled={loading || shown.length === 0} onClick={() => exportLeavesExcel(filter, shown)}>
+                Export Excel
+              </Button>
+            )}
+          </div>
         }
       />
 
-      <Tabs
-        label="Leave status"
-        value={filter}
-        onChange={(v) => {
-          setFilter(v)
-          setPage(1)
-        }}
-        items={[
-          { value: 'pending', label: TAB_NAMES.pending, count: counts.pending },
-          { value: 'approved', label: TAB_NAMES.approved, count: counts.approved },
-          { value: 'rejected', label: TAB_NAMES.rejected, count: counts.rejected },
-          { value: 'all', label: TAB_NAMES.all, count: leaves.length },
-        ]}
-      />
+      {view === 'calendar' ? (
+        <LeaveCalendar leaves={leaves} loading={loading} month={calMonth} onMonthChange={setCalMonth} onOpen={setSelected} />
+      ) : (
+        <>
+          <Tabs
+            label="Leave status"
+            value={filter}
+            onChange={(v) => {
+              setFilter(v)
+              setPage(1)
+            }}
+            items={[
+              { value: 'pending', label: TAB_NAMES.pending, count: counts.pending },
+              { value: 'approved', label: TAB_NAMES.approved, count: counts.approved },
+              { value: 'rejected', label: TAB_NAMES.rejected, count: counts.rejected },
+              { value: 'all', label: TAB_NAMES.all, count: leaves.length },
+            ]}
+          />
 
-      <TableContainer ref={tableRef}>
+          <TableContainer ref={tableRef}>
         {!loading && shown.length === 0 ? (
           <EmptyState icon={CalendarOff} title="No leave requests here" description={EMPTY_TEXT[filter]} />
         ) : (
@@ -267,6 +247,8 @@ export function LeavesBoard() {
           />
         )}
       </TableContainer>
+        </>
+      )}
 
       <LeaveReviewModal
         leave={declining ? null : selected}

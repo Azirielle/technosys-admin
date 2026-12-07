@@ -66,7 +66,7 @@ export function NotificationBell({ role }: { role: FeedRole }) {
   useEffect(() => {
     reload()
     const channel = supabase.channel(`notif-${role}-${Date.now()}`)
-    for (const table of ['tickets', 'leaves', 'reviews']) {
+    for (const table of ['tickets', 'leaves', 'reviews', 'tools']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => reload()) // added or handled: the list stays current
     }
     channel.subscribe()
@@ -96,7 +96,7 @@ export function NotificationBell({ role }: { role: FeedRole }) {
 
   return (
     <>
-      <div className="fixed top-5 right-5 z-40">
+      <div className="fixed top-5 right-5 z-40 print:hidden">
         <IconButton icon={Bell} label="Notifications" variant="secondary" className="shadow-card" onClick={openPanel} />
         {unread > 0 && (
           <span className="pointer-events-none absolute -top-1 -right-1 min-w-4 rounded-pill bg-danger-solid px-1 text-center text-micro font-medium text-on-action">

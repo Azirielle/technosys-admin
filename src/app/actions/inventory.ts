@@ -39,6 +39,14 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
     const is_serialized = formData.get("is_serialized") === "true"
     const item_status = formData.get("status")?.toString() || "active"
     const total_stock = Number(formData.get("total_stock"))
+    const rawMinStock = formData.get("min_stock")?.toString().trim() ?? ""
+    let min_stock: number | null = null
+    if (rawMinStock !== "") {
+      min_stock = Number(rawMinStock)
+      if (!Number.isInteger(min_stock) || min_stock < 0) {
+        return { error: "Warn me below must be a whole number, 0 or more." }
+      }
+    }
     const image_url = formData.get("image_url")?.toString() || null
     const imageFile = formData.get("image") as File | null
 
@@ -120,6 +128,7 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
           status: item_status,
           total_stock,
           available_stock,
+          min_stock,
           image_url: finalImageUrl,
           updated_at: new Date().toISOString()
         })
@@ -157,6 +166,7 @@ export async function createOrUpdateInventoryItem(formData: FormData) {
           status: item_status,
           total_stock,
           available_stock,
+          min_stock,
           image_url: finalImageUrl
         })
       

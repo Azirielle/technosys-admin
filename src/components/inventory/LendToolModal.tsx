@@ -19,11 +19,14 @@ export function LendToolModal({
   onClose,
   onDone,
   start,
+  preselectUnitId,
 }: {
   tool: Tool | 'all' | null
   people: Person[]
   /** From a tool request: who asked (locked) and how many they asked for */
   start?: { personId: string; qty: number; delivery?: 'pickup' | 'driver' }
+  /** Pre-select a specific scanned tool unit ID. */
+  preselectUnitId?: string
   onClose: () => void
   /** `tags`: the IDs that were lent */
   onDone: (tags: string[]) => void
@@ -53,10 +56,16 @@ export function LendToolModal({
       .then(({ data }) => {
         const list = (data ?? []) as unknown as Unit[]
         setUnits(list)
-        setPicked(all ? [] : list.slice(0, Math.max(1, start?.qty ?? 1)).map((u) => u.id))
+        setPicked(
+          all
+            ? []
+            : preselectUnitId && list.some((u) => u.id === preselectUnitId)
+              ? [preselectUnitId]
+              : list.slice(0, Math.max(1, start?.qty ?? 1)).map((u) => u.id),
+        )
       })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tool === 'all' ? 'all' : tool?.id])
+  }, [tool === 'all' ? 'all' : tool?.id, preselectUnitId])
 
   if (!tool) return null
   const all = tool === 'all'

@@ -3,13 +3,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePageCommand } from '@/components/commands/pageCommands'
-import { Download, Search, UserPlus } from 'lucide-react'
+import { Download, Search, Upload, UserPlus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button, Input, Page, PageHeader, Pagination, TableContainer, Tabs, useToast, useFitRows } from '@/components/ui'
 import { FilesTable } from './FilesTable'
 import { EmployeeFileDrawer } from './EmployeeFileDrawer'
 import { WarningModal } from './WarningModal'
 import { EmployeeDetailsModal, type DetailsForm } from './EmployeeDetailsModal'
+import { AdjustCreditsModal } from './AdjustCreditsModal'
+import { ImportAccountsModal } from './ImportAccountsModal'
 import { addWarning, exportFilesCsv, loadEmployeeFiles, requestMissingDocuments, saveEmployeeDetails, setDocumentReceived } from './filesActions'
 import { fileStatus, type DocKey, type EmployeeFile } from './requirements'
 import { loadPendingPhoneRequests } from './signInActions'
@@ -57,6 +59,9 @@ export function FilesBoard({ show }: { show?: string }) {
   const [savingDetails, setSavingDetails] = useState(false)
   const [detailsError, setDetailsError] = useState<string | null>(null)
   const [newOpen, setNewOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [creditsOpen, setCreditsOpen] = useState(false)
+  const [creditsVersion, setCreditsVersion] = useState(0)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [accountSaving, setAccountSaving] = useState(false)
   const [accountError, setAccountError] = useState<string | null>(null)
@@ -166,7 +171,7 @@ export function FilesBoard({ show }: { show?: string }) {
     load()
   }
 
-  const overlayOpen = warningOpen || detailsOpen || archiveOpen
+  const overlayOpen = warningOpen || detailsOpen || archiveOpen || creditsOpen
 
   return (
     <Page wide>
@@ -176,6 +181,7 @@ export function FilesBoard({ show }: { show?: string }) {
         actions={
           <>
             <Button icon={Download} onClick={() => exportFilesCsv(employees)} disabled={loading || employees.length === 0}>Export CSV</Button>
+            <Button icon={Upload} onClick={() => setImportOpen(true)} disabled={loading}>Import</Button>
             <Button variant="primary" icon={UserPlus} onClick={() => { setAccountError(null); setNewOpen(true) }}>New account</Button>
           </>
         }
@@ -221,12 +227,24 @@ export function FilesBoard({ show }: { show?: string }) {
         }}
         onArchive={() => { setAccountError(null); setArchiveOpen(true) }}
         onAddWarning={() => setWarningOpen(true)}
+        onAdjustCredits={() => setCreditsOpen(true)}
+        creditsVersion={creditsVersion}
         hasPhoneRequest={!!open && phoneRequests.has(open.id)}
         onSignInChanged={load}
       />
       <WarningModal employee={warningOpen ? open : null} saving={savingWarning} onClose={() => setWarningOpen(false)} onSave={saveWarning} />
       <EmployeeDetailsModal employee={detailsOpen ? open : null} saving={savingDetails} error={detailsError} onClose={() => setDetailsOpen(false)} onSave={saveDetails} />
+      <AdjustCreditsModal
+        employee={creditsOpen ? open : null}
+        onClose={() => setCreditsOpen(false)}
+        onSaved={() => {
+          setCreditsOpen(false)
+          setCreditsVersion((v) => v + 1)
+          toast.success('Leave credits adjusted')
+        }}
+      />
       <NewAccountModal open={newOpen} saving={accountSaving} error={accountError} onClose={() => setNewOpen(false)} onSave={makeAccount} />
+      <ImportAccountsModal open={importOpen} employees={employees} onClose={() => setImportOpen(false)} onImported={load} />
       <ArchiveAccountModal employee={archiveOpen ? open : null} saving={accountSaving} error={accountError} onClose={() => setArchiveOpen(false)} onConfirm={archiveOrRestore} />
     </Page>
   )

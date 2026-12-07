@@ -12,6 +12,7 @@ export const AREAS: Record<string, string> = {
   inventory: 'Inventory',
   tracking: 'Live map',
   system_overrides: 'Temporary access',
+  sign_in: 'Sign-in',
 }
 
 export function areaLabel(category: string) {

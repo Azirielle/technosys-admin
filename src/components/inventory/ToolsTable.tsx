@@ -16,7 +16,7 @@ import {
   TableRow,
   SkeletonTableRows,
 } from '@/components/ui'
-import { LOW_STOCK, TOOL_STATUS, type Tool } from './types'
+import { isLowStock, TOOL_STATUS, type Tool } from './types'
 
 /** Tool photo, or a plain icon when there is none or the link is broken. */
 function ToolPhoto({ url }: { url: string | null }) {
@@ -34,7 +34,7 @@ function ToolPhoto({ url }: { url: string | null }) {
 
 function Stock({ tool }: { tool: Tool }) {
   const out = tool.available_stock <= 0
-  const low = !out && tool.available_stock <= LOW_STOCK
+  const low = !out && isLowStock(tool)
   return (
     <span className="inline-flex items-center justify-end gap-2">
       {out && <Badge tone="danger">None left</Badge>}

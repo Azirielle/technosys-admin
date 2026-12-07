@@ -75,6 +75,28 @@ export type Database = {
           },
         ]
       }
+      admin_login_attempts: {
+        Row: {
+          failed_attempts: number
+          locked_until: string | null
+          updated_at: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          failed_attempts?: number
+          locked_until?: string | null
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          failed_attempts?: number
+          locked_until?: string | null
+          updated_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
       announcement_contacts: {
         Row: {
           created_at: string
@@ -879,6 +901,89 @@ export type Database = {
           },
         ]
       }
+      job_photos: {
+        Row: {
+          id: string
+          job_id: string
+          kind: string
+          storage_path: string
+          taken_at: string
+          taken_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          job_id: string
+          kind: string
+          storage_path: string
+          taken_at?: string
+          taken_by?: string | null
+        }
+        Update: {
+          id?: string
+          job_id?: string
+          kind?: string
+          storage_path?: string
+          taken_at?: string
+          taken_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_photos_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_photos_taken_by_fkey"
+            columns: ["taken_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_signoffs: {
+        Row: {
+          client_name: string
+          job_id: string
+          signature_path: string
+          signed_at: string
+          signed_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_name: string
+          job_id: string
+          signature_path: string
+          signed_at?: string
+          signed_by?: string | null
+        }
+        Update: {
+          client_name?: string
+          job_id?: string
+          signature_path?: string
+          signed_at?: string
+          signed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_signoffs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: true
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_signoffs_signed_by_fkey"
+            columns: ["signed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       jobs: {
         Row: {
           address: string
@@ -978,6 +1083,55 @@ export type Database = {
             columns: ["hq_office_id"]
             isOneToOne: false
             referencedRelation: "office_locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leave_credit_adjustments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          credit_type: string
+          delta: number
+          id: string
+          reason: string
+          technician_id: string
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          credit_type: string
+          delta: number
+          id?: string
+          reason: string
+          technician_id: string
+          year?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          credit_type?: string
+          delta?: number
+          id?: string
+          reason?: string
+          technician_id?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_credit_adjustments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_credit_adjustments_technician_id_fkey"
+            columns: ["technician_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2209,6 +2363,7 @@ export type Database = {
           id: string
           image_url: string | null
           is_serialized: boolean | null
+          min_stock: number | null
           name: string
           serial_number: string | null
           status: string | null
@@ -2225,6 +2380,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_serialized?: boolean | null
+          min_stock?: number | null
           name: string
           serial_number?: string | null
           status?: string | null
@@ -2240,6 +2396,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_serialized?: boolean | null
+          min_stock?: number | null
           name?: string
           serial_number?: string | null
           status?: string | null
@@ -2456,6 +2613,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_admin_login_lock: { Args: { p_username: string }; Returns: boolean }
       check_in_tool: {
         Args: {
           p_borrowing_id: string
@@ -2467,6 +2625,10 @@ export type Database = {
         Returns: Json
       }
       check_my_phone: { Args: { p_device_id: string }; Returns: string }
+      clear_admin_login_attempts: {
+        Args: { p_username: string }
+        Returns: undefined
+      }
       close_techy_chat: {
         Args: { p_note: string; p_person: string }
         Returns: undefined
@@ -2622,6 +2784,10 @@ export type Database = {
       publish_due_announcements: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      record_admin_login_failure: {
+        Args: { p_username: string }
+        Returns: Json
       }
       record_face_check: {
         Args: {

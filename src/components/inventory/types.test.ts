@@ -1,7 +1,7 @@
 // Test for daysOut (calendar days in Manila). Run from Admin-side: node --test src/components/inventory/types.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { daysOut, isOverdue, type Borrowing } from './types.ts'
+import { daysOut, isLowStock, isOverdue, type Borrowing } from './types.ts'
 
 const lent = (out: string, back: string | null, status = 'returned') =>
   ({ handed_over_at: out, returned_at: back, status }) as Borrowing
@@ -23,4 +23,11 @@ test('overdue only after more than 3 days out', () => {
   const out = new Date(Date.now() - 4 * 86400000).toISOString()
   assert.equal(isOverdue(lent(out, null, 'checked_out')), true)
   assert.equal(isOverdue(lent(new Date().toISOString(), null, 'checked_out')), false)
+})
+
+test('low stock warns only when min_stock is set and available drops below it', () => {
+  assert.equal(isLowStock({ status: 'active', available_stock: 1, min_stock: null }), false)
+  assert.equal(isLowStock({ status: 'active', available_stock: 2, min_stock: 2 }), false)
+  assert.equal(isLowStock({ status: 'active', available_stock: 1, min_stock: 2 }), true)
+  assert.equal(isLowStock({ status: 'maintenance', available_stock: 1, min_stock: 2 }), false)
 })

@@ -2,6 +2,9 @@
 export const LOGIN_MESSAGES = {
   missing_credentials: 'Please enter your username and password',
   invalid_credentials: 'Invalid username or password',
+  wrong_2_left: 'Wrong username or password. 2 tries left.',
+  wrong_1_left: 'Wrong username or password. 1 try left.',
+  locked_out: 'Too many wrong passwords. Try again in 15 minutes, or ask the CEO to reset your password.',
   inactive_account: 'This account is not active. Please contact HR.',
 } as const
 

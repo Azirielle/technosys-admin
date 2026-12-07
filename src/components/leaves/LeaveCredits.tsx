@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Tabs } from '@/components/ui'
 import type { LeaveRecord } from './types'
 
-type Credits = { sick_left: number; vacation_left: number; without_credits: number }
+type Credits = { sick_total?: number; vacation_total?: number; sick_left: number; vacation_left: number; without_credits: number }
 
 export function LeaveCredits({ leave, sickDays, onSickDays }: { leave: LeaveRecord; sickDays: number; onSickDays: (days: number) => void }) {
   const [now, setNow] = useState<Credits | null>(null)
@@ -33,7 +33,7 @@ export function LeaveCredits({ leave, sickDays, onSickDays }: { leave: LeaveReco
   return (
     <section className="rounded-control bg-surface-soft p-3 text-small">
       <h3 className="font-medium text-ink">Leave credits this year</h3>
-      <p className="mt-1 text-ink-2">Sick {now.sick_left} of 5 · Vacation {now.vacation_left} of 5 left{now.without_credits ? ` · ${now.without_credits} day(s) without credits so far` : ''}</p>
+      <p className="mt-1 text-ink-2">Sick {now.sick_left} of {now.sick_total ?? 5} · Vacation {now.vacation_left} of {now.vacation_total ?? 5} left{now.without_credits ? ` · ${now.without_credits} day(s) without credits so far` : ''}</p>
       {after && (
         <p className="mt-1 text-ink-2">
           If you approve: sick {after.sick_left - sickDays} · vacation {after.vacation_left} left

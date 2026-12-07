@@ -15,6 +15,7 @@ import { ROLE_LABEL, STATUS, clock, dateRange, manilaToday, scopeLabel, type Job
 import { Moon, Star } from 'lucide-react'
 import { shiftNote } from './shifts'
 import { dayOffWork, type Holidays } from './dayOff'
+import { JobMediaSection } from './JobMediaSection'
 
 const EVENT_LABEL: Record<string, string> = {
   created: 'Job created', moved: 'Moved', cancelled: 'Cancelled', crew_changed: 'Crew changed',
@@ -118,6 +119,8 @@ export function JobDetailDrawer({ job, vehicles, holidays, readOnly = false, onC
             })}
           </ul>
         </section>
+
+        <JobMediaSection jobId={job.id} />
 
         <section>
           <h3 className="mb-2 text-small font-medium text-ink">History</h3>

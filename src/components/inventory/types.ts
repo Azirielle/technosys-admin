@@ -12,6 +12,7 @@ export type Tool = {
   status: 'active' | 'maintenance' | 'retired'
   total_stock: number
   available_stock: number
+  min_stock: number | null
   created_at: string
 }
 
@@ -41,8 +42,10 @@ export type Person = { id: string; full_name: string; role: string; avatar_url: 
 
 export const CATEGORIES = ['HVAC / Refrigeration', 'Diagnostics & Testing', 'Power Tools', 'Hand Tools', 'Safety Gear', 'General Tools']
 
-/** A tool is "low" when this many or fewer are left in the warehouse. */
-export const LOW_STOCK = 2
+/** A tool is "low" when warehouse stock drops below its "Warn me below" number (empty = no warning). */
+export function isLowStock(tool: { status: string | null; available_stock: number | null; min_stock: number | null }) {
+  return tool.status === 'active' && tool.min_stock != null && (tool.available_stock ?? 0) < tool.min_stock
+}
 /** A borrowed tool is overdue after this many days. */
 export const OVERDUE_DAYS = 3
 

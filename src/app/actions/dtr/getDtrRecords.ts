@@ -134,6 +134,14 @@ export async function getDtrRecords(
 
     if (leaveErr) throw leaveErr;
 
+    const { data: creditAdjs, error: adjErr } = await supabaseAdmin
+      .from('leave_credit_adjustments')
+      .select('technician_id, credit_type, delta')
+      .in('technician_id', profileIds)
+      .eq('year', cutoffYear);
+
+    if (adjErr) throw adjErr;
+
     // 7. Batch Fetch DTR Corrections in Range
     const { data: corrections } = await supabaseAdmin
       .from('attendance_corrections')
@@ -161,7 +169,11 @@ export async function getDtrRecords(
       const approvedOtOn = (day: string) =>
         (otRequests || []).filter((o) => o.technician_id === profile.id && o.request_date === day).reduce((sum, o) => sum + Number(o.requested_hours || 0), 0);
       const empLeaves = (leaves || []).filter(lv => lv.technician_id === profile.id);
-      const empLeaveMap = buildEmployeeLeaveMap(empLeaves as ApprovedLeaveRow[], yearStart, endDate);
+      const empAdjs = (creditAdjs || []).filter(a => a.technician_id === profile.id);
+      const empLeaveMap = buildEmployeeLeaveMap(empLeaves as ApprovedLeaveRow[], yearStart, endDate, {
+        sick: empAdjs.filter(a => a.credit_type === 'sick').reduce((sum, a) => sum + a.delta, 0),
+        vacation: empAdjs.filter(a => a.credit_type === 'vacation').reduce((sum, a) => sum + a.delta, 0),
+      });
       const empCorrections = (corrections || []).filter(c => c.technician_id === profile.id);
 
       let daysWorked = 0;

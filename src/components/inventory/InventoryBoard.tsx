@@ -7,7 +7,7 @@ import { REQUEST_FIELDS, toRequest, type ToolRequest } from './toolRequests'
 import { finishTicket } from '@/components/tickets/ticketActions'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePageCommand } from '@/components/commands/pageCommands'
-import { Box, HandHelping, Package, Plus, Search, ShieldAlert, Wrench, X } from 'lucide-react'
+import { Box, HandHelping, Package, Plus, QrCode, Search, ShieldAlert, Wrench, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { getTechnicians } from '@/app/actions/inventory'
 import { Button, Input, Page, PageHeader, Pagination, Select, StatRow, StatTile, TableContainer, Tabs, useToast, useFitRows } from '@/components/ui'
@@ -19,7 +19,8 @@ import { ToolUnitsModal } from './ToolUnitsModal'
 import { ReturnToolModal } from './ReturnToolModal'
 import { BorrowingDetailModal } from './BorrowingDetailModal'
 import { DeleteToolModal } from './DeleteToolModal'
-import { CATEGORIES, LOW_STOCK, isOverdue, type Borrowing, type Person, type Tool, type ToolUnit } from './types'
+import { ScanToolModal } from './ScanToolModal'
+import { CATEGORIES, isLowStock, isOverdue, type Borrowing, type Person, type Tool, type ToolUnit } from './types'
 
 type Tab = 'tools' | 'borrowed' | 'requests'
 type BorrowFilter = 'checked_out' | 'overdue' | 'returned' | 'problems' | 'all'
@@ -58,6 +59,8 @@ export function InventoryBoard({ tab: openTab, stock }: { tab?: string; stock?: 
   const [lendingFor, setLendingFor] = useState<ToolRequest | null>(null) // a request being lent
   const [units, setUnits] = useState<ToolUnit[]>([])
   const [unitsOf, setUnitsOf] = useState<Tool | null>(null) // the tool whose IDs are shown
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanUnitId, setScanUnitId] = useState<string | undefined>(undefined)
 
   // Quick actions and the N shortcut: add a tool, or open "Lend" for a tool once the list has loaded.
   const [pendingLend, setPendingLend] = useState<string | null>(null)
@@ -119,7 +122,7 @@ export function InventoryBoard({ tab: openTab, stock }: { tab?: string; stock?: 
     return {
       owned: tools.reduce((n, t) => n + (t.total_stock || 0), 0),
       inWarehouse: tools.reduce((n, t) => n + (t.available_stock || 0), 0),
-      low: tools.filter((t) => t.status === 'active' && t.available_stock <= LOW_STOCK).length,
+      low: tools.filter((t) => isLowStock(t)).length,
       out: out.length, // borrowings, the rows the Borrowed list shows (task 5: the number = the list)
       pieces: out.reduce((n, b) => n + (b.quantity || 1), 0),
       overdue: out.filter(isOverdue).length,
@@ -141,13 +144,41 @@ export function InventoryBoard({ tab: openTab, stock }: { tab?: string; stock?: 
   const rows = tab === 'requests' ? 0 : tab === 'tools' ? shownTools.length : shownBorrowings.length // requests: a short list, no pages
   const show = (t: Tab, filter?: BorrowFilter) => { setTab(t); if (filter) setBorrowFilter(filter); setSearch(''); setPage(1) }
 
+  function handleScanTag(rawTag: string): string | undefined {
+    const clean = rawTag.trim().toUpperCase()
+    const unit = units.find((u) => u.tag.toUpperCase() === clean)
+    if (!unit) return `No tool with ID "${rawTag.trim()}" found.`
+    const tool = tools.find((t) => t.id === unit.tool_id)
+    setScanOpen(false)
+    if (unit.status === 'available') {
+      if (!tool || tool.status !== 'active') {
+        if (tool) setUnitsOf(tool)
+        toast.show(`${unit.tag} isn't active and can't be lent right now.`, 'info')
+        return
+      }
+      setScanUnitId(unit.id)
+      setLending(tool)
+      return
+    }
+    if (unit.status === 'lent') {
+      const active = borrowings.find((b) => b.unit_id === unit.id && b.status === 'checked_out')
+      if (active) {
+        setReturning(active)
+        return
+      }
+    }
+    if (tool) setUnitsOf(tool)
+    toast.show(`${unit.tag} needs checking or isn't in the warehouse.`, 'info')
+  }
+
   return (
     <Page wide>
       <PageHeader
         title="Inventory"
         subtitle="Tools in the warehouse, and who has them. Lend a tool from the Tools tab; check it in from Borrowed."
         actions={<>
-          <Button variant="secondary" icon={HandHelping} onClick={() => setLending('all')}>Lend tools</Button>
+          <Button variant="secondary" icon={QrCode} onClick={() => setScanOpen(true)}>Scan</Button>
+          <Button variant="secondary" icon={HandHelping} onClick={() => { setScanUnitId(undefined); setLending('all') }}>Lend tools</Button>
           <Button variant="primary" icon={Plus} onClick={() => setToolForm({ open: true, tool: null })}>Add tool</Button>
         </>}
       />
@@ -225,13 +256,14 @@ export function InventoryBoard({ tab: openTab, stock }: { tab?: string; stock?: 
       </TableContainer>
 
       <ToolFormModal isOpen={toolForm.open} tool={toolForm.tool} onClose={() => setToolForm({ open: false, tool: null })} onSaved={() => done('Tool saved', () => setToolForm({ open: false, tool: null }))} />
-      <LendToolModal tool={lending} people={people} start={lendingFor ? { personId: lendingFor.employee_id, qty: lendingFor.howMany, delivery: lendingFor.delivery } : undefined}
-        onClose={() => { setLending(null); setLendingFor(null) }}
+      <LendToolModal tool={lending} people={people} preselectUnitId={scanUnitId} start={lendingFor ? { personId: lendingFor.employee_id, qty: lendingFor.howMany, delivery: lendingFor.delivery } : undefined}
+        onClose={() => { setLending(null); setLendingFor(null); setScanUnitId(undefined) }}
         onDone={async (tags) => {
           // A request: tell the technician in their chat (with the tool IDs) and close it
           if (lendingFor) await finishTicket(supabase, lendingFor, 'resolved', `Approved: ${lending !== 'all' && lending?.name} (${tags.join(', ')}) is lent to you. It shows under My tools.`, 'the Coordinator').catch(() => null)
-          done(tags.length > 1 ? `${tags.length} tools lent` : 'Tool lent', () => { setLending(null); setLendingFor(null) })
+          done(tags.length > 1 ? `${tags.length} tools lent` : 'Tool lent', () => { setLending(null); setLendingFor(null); setScanUnitId(undefined) })
         }} />
+      <ScanToolModal isOpen={scanOpen} onClose={() => setScanOpen(false)} onScanTag={handleScanTag} />
       <ToolUnitsModal tool={unitsOf} units={units.filter((u) => u.tool_id === unitsOf?.id)} borrowings={borrowings} onClose={() => setUnitsOf(null)} onChanged={load} />
       <DeleteToolModal tool={deleting} onClose={() => setDeleting(null)} onDone={() => done('Tool deleted', () => setDeleting(null))} />
       <BorrowingDetailModal borrowing={returning ? null : viewing} onClose={() => setViewing(null)} onReturn={(b) => { setViewing(null); setReturning(b) }} />

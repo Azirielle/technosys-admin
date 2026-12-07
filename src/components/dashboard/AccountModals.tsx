@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2, ChevronRight, KeyRound, LogOut } from 'luc
 import { createClient } from '@/lib/supabase/client'
 import { updateAdminPassword } from '@/app/actions/credentials'
 import { Avatar, Button, Field, Input, Modal, cx } from '@/components/ui'
-import { MIN_PASSWORD, passwordProblem } from '@/lib/password' // same rule as the server
+import { PASSWORD_RULE, passwordProblem } from '@/lib/password' // same rule as the server
 
 type Step = 'account' | 'password' | 'signout' | null
 
@@ -99,7 +99,7 @@ export function AccountModals({ open, onClose, name, title }: { open: boolean; o
         </div>
       </Modal>
 
-      <Modal isOpen={shown === 'password'} onClose={closeAll} title="Change password" subtitle={`Use at least ${MIN_PASSWORD} characters.`} icon={KeyRound}>
+      <Modal isOpen={shown === 'password'} onClose={closeAll} title="Change password" subtitle={PASSWORD_RULE} icon={KeyRound}>
         <form onSubmit={savePassword} className="flex flex-col gap-stack">
           {passwordError && (
             <p role="alert" className="flex items-center gap-2 rounded-control bg-danger-soft p-3 text-small text-danger">

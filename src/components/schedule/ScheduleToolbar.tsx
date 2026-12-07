@@ -4,7 +4,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Search, Zap } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Plus, Search, Zap } from 'lucide-react'
 import { Button, IconButton, Input, Checkbox, Tabs, cx } from '@/components/ui'
 import { HelpButton } from '@/components/help/HelpButton'
 
@@ -14,9 +14,10 @@ type Props = {
   view: View; onView: (v: View) => void; vehicles: number
   dateLabel: string; dayOff: string | null; onBoard: boolean; freeOnly: boolean; onFreeOnly: (on: boolean) => void; onStep: (n: number) => void; onToday: () => void
   search: string; onSearch: (s: string) => void; canAdd: boolean; onNew: () => void; onVip: () => void
+  canExportWeek?: boolean; onExportWeek?: () => void
 }
 
-export function ScheduleToolbar({ view, onView, vehicles, dateLabel, dayOff, onBoard, freeOnly, onFreeOnly, onStep, onToday, search, onSearch, canAdd, onNew, onVip }: Props) {
+export function ScheduleToolbar({ view, onView, vehicles, dateLabel, dayOff, onBoard, freeOnly, onFreeOnly, onStep, onToday, search, onSearch, canAdd, onNew, onVip, canExportWeek, onExportWeek }: Props) {
   const find = useRef<HTMLInputElement>(null)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -46,6 +47,9 @@ export function ScheduleToolbar({ view, onView, vehicles, dateLabel, dayOff, onB
         ]} />
         <Input ref={find} icon={Search} size="sm" className="w-full sm:w-48" placeholder="Find a person  ( / )" aria-label="Find a person" disabled={!onBoard} value={search} onChange={(e) => onSearch(e.target.value)} />
         <Checkbox label="Free only" className="items-center whitespace-nowrap" checked={freeOnly} disabled={!onBoard} onChange={(e) => onFreeOnly(e.target.checked)} />
+        {view === 'week' && onExportWeek && (
+          <Button variant="secondary" size="sm" icon={Download} disabled={!canExportWeek} onClick={onExportWeek}>Export Excel</Button>
+        )}
         {canAdd && <Button variant="secondary" size="sm" icon={Zap} className="text-warning" onClick={onVip}>VIP squeeze-in</Button>}
         {canAdd && <Button variant="primary" size="sm" icon={Plus} onClick={onNew}>New job</Button>}
       </div>

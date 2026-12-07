@@ -3,7 +3,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Tags } from 'lucide-react'
+import { Printer, Tags } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { decideUnit } from '@/app/actions/toolUnits'
 import { Badge, Button, Modal, useToast, type Tone } from '@/components/ui'
 import type { Borrowing, Tool, ToolUnit } from './types'
@@ -38,11 +39,27 @@ export function ToolUnitsModal({ tool, units, borrowings, onClose, onChanged }: 
   }
 
   return (
-    <Modal isOpen onClose={onClose} icon={Tags} title={tool.name} subtitle="Each tool has its own ID. Lend picks the IDs you hand over." maxWidth="md"
-      footer={<Button variant="ghost" onClick={onClose}>Close</Button>}>
+    <Modal isOpen onClose={onClose} icon={Tags} title={tool.name} subtitle="Each tool has its own ID and QR code. Print labels to stick on each tool." maxWidth="md"
+      footer={
+        <>
+          {units.some((u) => u.status !== 'retired' && u.status !== 'lost') && (
+            <Button
+              variant="secondary"
+              icon={Printer}
+              onClick={() => window.open(`/coordinator/inventory/labels?toolId=${encodeURIComponent(tool.id)}`, '_blank', 'noopener')}
+            >
+              Print QR labels
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>Close</Button>
+        </>
+      }>
       <ul className="flex flex-col divide-y divide-line">
         {units.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center gap-3 py-2">
+            <span className="shrink-0 rounded-control border border-line bg-surface p-1">
+              <QRCodeSVG value={u.tag} size={32} level="M" />
+            </span>
             <span className="w-28 font-mono text-small">{u.tag}</span>
             <Badge tone={STATUS[u.status].tone} dot>{STATUS[u.status].label}</Badge>
             {u.status === 'lent' && <span className="text-small text-ink-2">{holder(u.id) ?? ''}</span>}

@@ -15,6 +15,7 @@ import { loadFormOptions, loadJobs } from '@/components/jobs/jobsData'
 import { manilaToday, type Job, type JobInput, type Office, type Person, type TempWorker, type Vehicle } from '@/components/jobs/jobTypes'
 import { DAY_HEAD, DAY_ROW, DayBoard } from './DayBoard'
 import { WEEK_HEAD, WEEK_ROW, WeekBoard } from './WeekBoard'
+import { exportWeekExcel } from './exportWeek'
 import { MiniCalendar } from './MiniCalendar'
 import { NeedsYou } from './NeedsYou'
 import { ScheduleToolbar, type View } from './ScheduleToolbar'
@@ -110,8 +111,14 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
   }
   const step = (n: number) => setDate(addDays(date, view === 'week' ? 7 * n : n))
   const onBoard = view === 'day' || view === 'week'
+  const monday = weekStart(date)
+  const sunday = addDays(monday, 6)
+  const weekJobs = useMemo(
+    () => jobs.filter((j) => j.status !== 'cancelled' && j.start_date <= sunday && j.end_date >= monday),
+    [jobs, monday, sunday],
+  )
   const dayOff = view === 'day' ? dayOffName(date, holidays) : null
-  const dateLabel = view === 'week' ? weekLabel(weekStart(date)) : `${longDate(date)}${date === today ? ' · today' : ''}`
+  const dateLabel = view === 'week' ? weekLabel(monday) : `${longDate(date)}${date === today ? ' · today' : ''}`
 
   return (
     <Page wide className={onBoard || view === 'list' ? 'lg:h-full' : undefined}>
@@ -119,7 +126,8 @@ export function ScheduleBoard({ readOnly = false }: { readOnly?: boolean }) {
         <ScheduleToolbar view={view} onView={setView} vehicles={opts.vehicles.length} dateLabel={dateLabel} dayOff={dayOff} onBoard={onBoard}
           freeOnly={freeOnly} onFreeOnly={setFreeOnly}
           onStep={step} onToday={() => { setDate(today); setFreeOn(null) }} search={search} onSearch={setSearch}
-          canAdd={!readOnly && !loading} onNew={() => setForm({ open: true, job: null })} onVip={vipJob} />
+          canAdd={!readOnly && !loading} onNew={() => setForm({ open: true, job: null })} onVip={vipJob}
+          canExportWeek={!loading && weekJobs.length > 0} onExportWeek={() => exportWeekExcel(monday, weekJobs)} />
       </div>
 
       {onBoard ? (
