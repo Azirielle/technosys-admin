@@ -4,6 +4,7 @@ import { logActivity } from "../activity"
 import { addPolicyToLibrary, removePolicyFromLibrary } from "@/lib/policyLibrary"
 import type { CompanyPolicy } from "./types"
 import { policyStaff } from "./utils"
+import { daysFromToday } from "@/components/policies/policyLabels"
 
 // 4. Submit working draft for formal review
 export async function submitPolicyForReview(policyId: string, customReviewNotes?: string) {
@@ -121,7 +122,10 @@ export async function publishPolicy(
       }
     }
 
-    const todayStr = new Date().toISOString().split('T')[0]
+    const todayStr = daysFromToday(0) // the company's date (Manila), not UTC's
+    if (!options.emergencyImmediate && options.effectiveDate && options.effectiveDate < todayStr) {
+      return { success: false, error: "Pick today or a later date." }
+    }
     const effectiveDate = options.emergencyImmediate
       ? todayStr
       : options.effectiveDate || candidate.effective_date || todayStr
