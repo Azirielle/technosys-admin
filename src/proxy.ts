@@ -8,9 +8,33 @@ export async function proxy(request: NextRequest) {
   
   const pathname = request.nextUrl.pathname;
 
+  // A fresh nonce per request: Next puts it on its own inline scripts, so the CSP needs no 'unsafe-inline' for scripts
+  const nonce = btoa(crypto.randomUUID());
+  const isProd = process.env.NODE_ENV === 'production';
+  const cspHeader = `
+    default-src 'self';
+    script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isProd ? '' : " 'unsafe-eval'"};
+    style-src 'self' 'nonce-${nonce}';
+    style-src-attr 'unsafe-inline';
+    img-src 'self' blob: data: https://*.supabase.co https://*.tile.openstreetmap.org https://unpkg.com https://images.unsplash.com https://via.placeholder.com https://cdnjs.cloudflare.com;
+    font-src 'self' data:;
+    object-src 'none';
+    worker-src 'self';
+    base-uri 'self';
+    form-action 'self';
+    frame-ancestors 'none';
+    connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org;
+    ${isProd ? 'upgrade-insecure-requests;' : ''}
+  `.replace(/\s{2,}/g, ' ').trim();
+  // style-src-attr: React style={} attributes (progress bars, map markers, charts) cannot carry a nonce
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', cspHeader);
+
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: requestHeaders,
     },
   });
 
@@ -18,14 +42,16 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: { secure: isProd, sameSite: 'lax' },
       cookies: {
         getAll() {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          requestHeaders.set('cookie', request.headers.get('cookie') ?? '')
           response = NextResponse.next({
-            request,
+            request: { headers: requestHeaders },
           })
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
@@ -84,22 +110,7 @@ export async function proxy(request: NextRequest) {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Server', 'Webserver');
   response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
-  
-  const isProd = process.env.NODE_ENV === 'production';
-  const cspHeader = `
-    default-src 'self';
-    script-src 'self' 'unsafe-eval' 'unsafe-inline';
-    style-src 'self' 'unsafe-inline';
-    img-src 'self' blob: data: https://*.supabase.co https://*.tile.openstreetmap.org https://unpkg.com https://images.unsplash.com https://via.placeholder.com https://cdnjs.cloudflare.com;
-    font-src 'self' data:;
-    object-src 'none';
-    base-uri 'self';
-    form-action 'self';
-    frame-ancestors 'none';
-    connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org;
-    ${isProd ? 'upgrade-insecure-requests;' : ''}
-  `;
-  response.headers.set('Content-Security-Policy', cspHeader.replace(/\s{2,}/g, ' ').trim());
+  response.headers.set('Content-Security-Policy', cspHeader);
 
   // Handle CORS for API routes
   if (request.nextUrl.pathname.startsWith('/api/') && origin) {
