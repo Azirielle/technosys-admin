@@ -88,7 +88,8 @@ export function LeavesBoard() {
 
   async function setStatus(leave: LeaveRecord, status: 'approved' | 'rejected', rejectionReason?: string, sickDays = 0) {
     setSaving(true)
-    const { error } = await supabase
+    // Only a leave that is still waiting can be decided: a second HR window must not overwrite the first decision
+    const { data: saved, error } = await supabase
       .from('leaves')
       .update({
         status,
@@ -97,9 +98,18 @@ export function LeavesBoard() {
         updated_at: new Date().toISOString(),
       })
       .eq('id', leave.id)
+      .eq('status', 'pending')
+      .select('id')
     setSaving(false)
     if (error) {
       toast.error(`Couldn't save the decision: ${error.message}`)
+      return
+    }
+    if (!saved?.length) {
+      toast.error(`${applicantName(leave)}'s leave was already decided. The list is refreshed.`)
+      setDeclining(false)
+      setSelected(null)
+      fetchLeaves()
       return
     }
     notifyLeaveDecision(leave.id).catch(() => {}) // push + SMS; a failed message doesn't undo the decision
