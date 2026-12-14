@@ -1,5 +1,7 @@
 'use server'
 
+import { timingSafeEqual } from 'node:crypto'
+import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import {
@@ -28,6 +30,17 @@ const HOME_BY_ROLE: Record<string, string> = {
 }
 
 export async function login(formData: FormData) {
+  const cookieStore = await cookies()
+  const cookieCsrf = cookieStore.get('csrf_token')?.value || ''
+  const formCsrf = String(formData.get('csrf_token') || '')
+  if (cookieCsrf && formCsrf) {
+    const a = Buffer.from(cookieCsrf)
+    const b = Buffer.from(formCsrf)
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      return fail('invalid_credentials')
+    }
+  }
+
   const identifier = String(formData.get('username') || formData.get('email') || '').trim().toLowerCase()
   const password = String(formData.get('password') || '')
 

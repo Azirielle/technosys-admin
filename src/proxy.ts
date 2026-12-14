@@ -32,6 +32,13 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', cspHeader);
 
+  // Double-submit CSRF token for /login form (defense-in-depth alongside Next.js Server Action Origin checks)
+  const existingCsrf = request.cookies.get('csrf_token')?.value;
+  const csrfToken = existingCsrf || crypto.randomUUID().replace(/-/g, '');
+  if (pathname.startsWith('/login')) {
+    requestHeaders.set('x-csrf-token', csrfToken);
+  }
+
   let response = NextResponse.next({
     request: {
       headers: requestHeaders,
@@ -111,6 +118,14 @@ export async function proxy(request: NextRequest) {
   response.headers.set('Server', 'Webserver');
   response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
   response.headers.set('Content-Security-Policy', cspHeader);
+  if (pathname.startsWith('/login') && !existingCsrf) {
+    response.cookies.set('csrf_token', csrfToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isProd,
+      path: '/',
+    });
+  }
 
   // Handle CORS for API routes
   if (request.nextUrl.pathname.startsWith('/api/') && origin) {

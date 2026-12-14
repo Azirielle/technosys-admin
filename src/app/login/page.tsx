@@ -1,5 +1,6 @@
 // Admin login page: the sign-in form on the left, Technocycle project photos on the right (wide screens only).
 import Image from 'next/image'
+import { cookies, headers } from 'next/headers'
 import { AlertCircle } from 'lucide-react'
 import { LoginForm } from '@/components/auth/LoginForm'
 import { LoginPolicyModal } from '@/components/auth/LoginPolicyModal'
@@ -9,6 +10,9 @@ import { getLoginMessage } from './messages'
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
   const { message } = await searchParams
   const alertMessage = getLoginMessage(message)
+  const h = await headers()
+  const c = await cookies()
+  const csrfToken = h.get('x-csrf-token') ?? c.get('csrf_token')?.value ?? ''
 
   return (
     <div className="grid min-h-screen grid-cols-1 gap-4 bg-glow p-4 lg:grid-cols-2">
@@ -28,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </p>
           )}
 
-          <LoginForm />
+          <LoginForm csrfToken={csrfToken} />
 
           <div className="mt-8 flex flex-col gap-1">
             <LoginPolicyModal />

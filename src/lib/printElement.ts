@@ -6,20 +6,24 @@ export function printElement(el: HTMLElement | null, title: string): boolean {
   if (!el) return false
   const w = window.open('', '_blank', 'width=900,height=1000')
   if (!w) return false // pop-up blocked
-  const styles = Array.from(document.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style'))
-    .map((n) => (n instanceof HTMLLinkElement ? `<link rel="stylesheet" href="${n.href}">` : n.outerHTML))
-    .join('')
-  const safeTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  const doc = w.document
   // the font and colour variables hang on <html>/<body> classes; paper is always light
-  const htmlClass = document.documentElement.className.replace(/\bdark\b/g, '')
-  w.document.write(`<!doctype html><html class="${htmlClass}"><head><meta charset="utf-8"><title>${safeTitle}</title>${styles}</head><body class="${document.body.className}" style="padding:32px;background:#fff">${el.outerHTML}</body></html>`)
-  w.document.close()
+  doc.documentElement.className = document.documentElement.className.replace(/\bdark\b/g, '')
+  doc.title = title
+  const styleNodes = Array.from(document.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style'))
+  for (const node of styleNodes) {
+    doc.head.appendChild(doc.importNode(node, true))
+  }
+  doc.body.className = document.body.className
+  doc.body.style.padding = '32px'
+  doc.body.style.background = '#fff'
+  doc.body.appendChild(doc.importNode(el, true))
   // print once the copied stylesheets and fonts are in (readyState says "complete" before they are); give up waiting after 5 s
-  const sheets = (styles.match(/<(link|style)\b/g) || []).length
+  const sheets = styleNodes.length
   let tries = 0
   const go = () => {
-    if (tries++ < 50 && (w.document.readyState !== 'complete' || w.document.styleSheets.length < sheets)) return void setTimeout(go, 100)
-    w.document.fonts.ready.then(() => { w.focus(); w.print() })
+    if (tries++ < 50 && (doc.readyState !== 'complete' || doc.styleSheets.length < sheets)) return void setTimeout(go, 100)
+    doc.fonts.ready.then(() => { w.focus(); w.print() })
   }
   go()
   return true

@@ -17,11 +17,12 @@ function SubmitButton() {
   )
 }
 
-export function LoginForm() {
+export function LoginForm({ csrfToken = '' }: { csrfToken?: string }) {
   const [showPassword, setShowPassword] = useState(false)
 
   return (
     <form action={login} className="flex flex-col gap-stack">
+      <input type="hidden" name="csrf_token" value={csrfToken} />
       <Field label="Username" htmlFor="username">
         <Input id="username" name="username" icon={User} autoComplete="username" spellCheck={false} required placeholder="Your username" />
       </Field>
