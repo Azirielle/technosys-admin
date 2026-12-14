@@ -1,5 +1,6 @@
 // Root layout: loads the fonts (Plus Jakarta Sans like the phone app, Geist Mono for codes), the theme (light/dark) and the toast messages for every page.
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import NextTopLoader from "nextjs-toploader";
 import "./globals.css";
@@ -23,11 +24,13 @@ export const metadata: Metadata = {
   description: "Technocycle attendance, inventory and ticketing",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The CSP nonce made in proxy.ts; reading headers also makes every page render per request, as nonces need
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
@@ -38,7 +41,7 @@ export default function RootLayout({
         <ThemeProvider>
           <ToastProvider>
             {/* The top loading bar uses the action colour token */}
-            <NextTopLoader color="var(--tc-action)" showSpinner={false} />
+            <NextTopLoader color="var(--tc-action)" showSpinner={false} nonce={nonce} />
             <MobileHardwareListener />
             {children}
           </ToastProvider>
