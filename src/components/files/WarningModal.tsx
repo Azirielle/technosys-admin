@@ -36,6 +36,7 @@ export function WarningModal({
 
   function submit() {
     if (!subject.trim() || !details.trim()) return setError('Fill in what happened and the details.')
+    if (!date || date > today) return setError('The warning date cannot be in the future.')
     onSave(level, subject, details, date)
   }
 

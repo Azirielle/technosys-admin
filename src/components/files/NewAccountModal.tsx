@@ -52,7 +52,7 @@ export function NewAccountModal({
           <Input id="new-name" value={form.full_name} onChange={(e) => set('full_name', e.target.value)} placeholder="Juan Dela Cruz" />
         </Field>
         <Field label="Username" htmlFor="new-username" hint="Small letters or numbers, no spaces. Can't be changed later." error={userError}>
-          <Input id="new-username" value={form.username} onChange={(e) => set('username', e.target.value.toLowerCase())} placeholder="juan" maxLength={20} invalid={!!userError} />
+          <Input id="new-username" value={form.username} onChange={(e) => set('username', e.target.value)} placeholder="juan" maxLength={20} invalid={!!userError} />
         </Field>
         <div className="grid grid-cols-1 gap-stack sm:grid-cols-2">
           <Field label="Level" htmlFor="new-level">
@@ -82,7 +82,7 @@ export function NewAccountModal({
             />
           </Field>
           <Field label="Hire date" htmlFor="new-hired">
-            <Input id="new-hired" type="date" value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} />
+            <Input id="new-hired" type="date" max={today()} value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} />
           </Field>
         </div>
         {otherError && <p role="alert" className="text-sm text-danger">{otherError}</p>}

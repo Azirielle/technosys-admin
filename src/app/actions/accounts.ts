@@ -35,13 +35,16 @@ function log(action: string, target: string) {
 export async function createAccount(input: NewAccount): Promise<Result> {
   if (!(await hrOnly())) return { error: 'Only HR can do this.' }
   const name = input.full_name.trim().replace(/\s+/g, ' ')
-  const username = input.username.trim().toLowerCase()
+  const username = input.username.trim()
   const phone = normalizePhMobile(input.contact_number)
+  const todayManila = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
   if (name.length < 3) return { error: 'Enter their full name.' }
+  if (/\d/.test(name)) return { error: 'Full name cannot contain numbers.' }
   if (!/^[a-z0-9]{3,20}$/.test(username)) return { error: 'Username: 3 to 20 small letters or numbers, no spaces.' }
   if (!phone) return { error: 'Enter an 11-digit mobile number, like 09171234567.' }
   if (!LEVELS.includes(input.technician_level) || !STATUSES.includes(input.employment_status)) return { error: 'Pick a level and an employment status.' }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.hire_date)) return { error: 'Pick the hire date.' }
+  if (input.hire_date > todayManila) return { error: 'Hire date cannot be in the future.' }
 
   const { data: taken } = await supabaseAdmin.from('profiles').select('full_name').eq('contact_number', phone).maybeSingle()
   if (taken) return { error: `${phone} is already ${taken.full_name}'s number.` }

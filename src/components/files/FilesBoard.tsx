@@ -180,7 +180,7 @@ export function FilesBoard({ show }: { show?: string }) {
         subtitle="Each technician's and helper's documents, warnings and mobile sign-in (PIN and phone). Mark a document once HR has the copy."
         actions={
           <>
-            <Button icon={Download} onClick={() => exportFilesCsv(employees)} disabled={loading || employees.length === 0}>Export CSV</Button>
+            <Button icon={Download} onClick={() => exportFilesCsv(shown)} disabled={loading || shown.length === 0}>Export CSV</Button>
             <Button icon={Upload} onClick={() => setImportOpen(true)} disabled={loading}>Import</Button>
             <Button variant="primary" icon={UserPlus} onClick={() => { setAccountError(null); setNewOpen(true) }}>New account</Button>
           </>
