@@ -98,7 +98,12 @@ export function PoliciesBoard() {
     onEdit: () => { setEditing(open); setDialog('form') },
     onSubmit: () => {
       if (!open) return
-      if (!open.summary?.trim() || !open.content_markdown?.trim()) return toast.error('Add a summary and the policy text before sending it for approval.')
+      const summary = open.summary?.trim() ?? ''
+      const body = open.content_markdown?.trim() ?? ''
+      const headingOnly = `# ${open.title.trim()}`
+      if (!summary || summary === 'Draft in progress.' || !body || body === headingOnly) {
+        return toast.error('Add a summary and the policy text before sending it for approval.')
+      }
       const note = needsCoordinatorReview(open) ? 'Waiting for the Coordinator to check the field work rules.' : 'Waiting for approval.'
       run(() => submitPolicyForReview(open.id, note), 'Sent for approval')
     },
