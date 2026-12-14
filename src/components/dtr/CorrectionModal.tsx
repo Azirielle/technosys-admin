@@ -10,6 +10,7 @@ import { Button, Checkbox, Field, Input, Modal, Textarea } from '@/components/ui
 import { manilaHHMM, previewCorrection, shiftTimestamps } from './dtrTime'
 
 const MIN_REASON = 10
+const NEEDS_JOB = "No job that day, so this person's day is the office day (8:00 to 5:00). Put them on a job with night hours first, then correct the shift."
 
 export function CorrectionModal({
   employee,
@@ -44,10 +45,13 @@ export function CorrectionModal({
 
   if (!employee || !day) return null
   const reasonShort = reason.trim().length < MIN_REASON
+  // A night shift is only counted on a job with night hours (no job = the 8:00–5:00 office day)
+  const overnightNoJob = endsNextDay && !day.scheduledStart
 
   async function save() {
     if (!employee || !day) return
     if (!preview) return setError('Time out must be after time in. Tick "Ends the next day" for shifts past midnight.')
+    if (overnightNoJob) return setError(NEEDS_JOB)
     if (reasonShort) return setError(`Write a reason of at least ${MIN_REASON} characters.`)
     setSaving(true)
     setError(null)
@@ -101,7 +105,9 @@ export function CorrectionModal({
         </div>
         <Checkbox checked={endsNextDay} onChange={(e) => setEndsNextDay(e.target.checked)} label="Ends the next day (shift went past midnight)" />
 
-        {preview ? (
+        {overnightNoJob ? (
+          <p role="alert" className="rounded-control bg-danger-soft p-3 text-caption text-danger">{NEEDS_JOB}</p>
+        ) : preview ? (
           <dl className="grid grid-cols-4 gap-2 text-center">
             {[
               ['Hours', `${preview.netHours} h`, preview.mealBreakDeducted ? 'after 1 h break' : ''],

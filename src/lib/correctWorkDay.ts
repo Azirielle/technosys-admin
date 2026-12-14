@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   need_reason: 'Please write a reason of at least 10 characters.',
   bad_time: 'Time out must be after time in.',
   not_found: 'That work day could not be found.',
+  overnight_needs_job: "No job that day, so this person's day is the office day (8:00 to 5:00). Put them on a job with night hours first, then correct the shift.",
 }
 
 export async function correctWorkDay(
